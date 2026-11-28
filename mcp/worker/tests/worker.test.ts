@@ -365,12 +365,51 @@ describe("HTTP and JSON-RPC framing", () => {
     expect(response.status).toBe(404);
   });
 
-  it("415s a body that is not declared JSON", async () => {
-    const response = await handleRequest(
-      new Request(url, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" }),
-      ENV,
-    );
+  it("415s a body whose media type is not application/json", async () => {
+    for (const contentType of [
+      "text/plain",
+      "application/jsonp",
+      "text/plain; note=application/json",
+    ]) {
+      const response = await handleRequest(
+        new Request(url, {
+          method: "POST",
+          headers: { "content-type": contentType },
+          body: "{}",
+        }),
+        ENV,
+      );
+      expect(response.status, contentType).toBe(415);
+    }
+  });
+
+  it("415s a body with no content-type header", async () => {
+    // A string body implicitly supplies text/plain; bytes exercise the absent-header path.
+    const request = new Request(url, {
+      method: "POST",
+      body: new TextEncoder().encode("{}"),
+    });
+    expect(request.headers.get("content-type")).toBeNull();
+    const response = await handleRequest(request, ENV);
     expect(response.status).toBe(415);
+  });
+
+  it("accepts application/json case-insensitively and with parameters", async () => {
+    for (const contentType of [
+      "Application/JSON; charset=utf-8",
+      " application/json ; charset=utf-8",
+    ]) {
+      const response = await handleRequest(
+        new Request(url, {
+          method: "POST",
+          headers: { "content-type": contentType },
+          body: '{"jsonrpc":"2.0","id":1,"method":"ping"}',
+        }),
+        ENV,
+      );
+      expect(response.status, contentType).toBe(200);
+      expect((await response.json() as any).result).toEqual({});
+    }
   });
 
   it("-32700 on malformed JSON", async () => {
