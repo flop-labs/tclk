@@ -39,8 +39,9 @@ three work with what ships here and none of them touch the frames:
 Alpha. `PaperRail` rehearses the lifecycle without backing it with value.
 [`FlopRail`](flop/README.md) now binds `flop-htlc` to native FLOP typed escrow,
 with devnet as the default and explicit endpoint/genesis configuration for
-testnet and mainnet. The latter networks are currently planned upstream;
-configuration support does not imply a live or audited mainnet deployment.
+testnet and mainnet. [FLOP Testnet](https://docs.flop.network/docs/network-testnet)
+is live. See [network configuration](flop/README.md#network-configuration)
+for the explicit Testnet endpoint and genesis check. Mainnet remains planned.
 The rail uses HTLCs and finalized block deadlines, with the timing assumptions
 and recovery rules documented in its package.
 
