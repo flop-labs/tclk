@@ -60,22 +60,27 @@ are supported. PTLC/adaptor signing is not used.
 | `refundMarginBlocks` | `30` | Extra refund blocks and maximum accepted inclusion delay |
 | `transactionTimeoutMs` | `120000` | Time to await finalized transaction execution |
 
-Testnet and mainnet require **both** `rpcUrl` and `expectedGenesisHash`. FLOP's
-current network registry marks these networks as planned; a configuration label
-is not evidence that either has launched. Supply an operator-published endpoint
-and genesis at launch. Never obtain the trusted genesis from an untrusted lock
-frame. For devnet, independently compare the RPC genesis with the faucet's
-`GET https://faucet.flop.network/chain`, or supply a trusted pin explicitly.
-A devnet reset invalidates references from the previous genesis.
+Testnet and mainnet require **both** `rpcUrl` and `expectedGenesisHash`.
+Use the endpoint and genesis published by the operator for the selected network.
+Verify the RPC's block-zero hash against that pin. Obtain the pin from a trusted
+source independently of any lock frame.
+
+For a read-only Testnet connection, use the current values from the
+[FLOP Testnet docs](https://docs.flop.network/docs/network-testnet).
 
 ```ts
 const connection = await connectFlopRail({
-  network: 'testnet', // or 'mainnet'
-  rpcUrl: operatorRpcUrl,
-  expectedGenesisHash: operatorPublishedGenesis,
-  signer,
+  network: 'testnet',
+  rpcUrl: 'wss://testnet.flop.network/',
+  expectedGenesisHash: '0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800',
 });
 ```
+
+The [Testnet faucet](https://faucet.flop.network/chain) and
+[Devnet faucet](https://faucet.devnet.flop.network/chain) report their own
+genesis hashes. Check the endpoint for the network you selected. A network reset
+invalidates references from the previous genesis. Mainnet configuration is for
+a future deployment with an operator-published endpoint and genesis.
 
 `FlopRail(chain, config, clock)` also accepts an injected `FlopChain` for testing
 or another transport. That transport must provide coherent, canonical finalized
