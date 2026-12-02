@@ -8,6 +8,13 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `tclkStatusToA2A` and `tclkStatusToAcpPhase` no longer return `undefined` for
+  an unrecognised runtime status. Both document themselves as total mappings,
+  but with no default arm an invalid status fell through the switch: A2A's
+  `"unknown"` variant was unreachable, and ACP consumers received a value
+  outside `AcpPhase`. A2A now maps such a status to `"unknown"`; ACP, whose
+  vocabulary has no unknown, refuses it by name. The six real statuses are
+  unchanged.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

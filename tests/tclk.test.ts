@@ -549,6 +549,27 @@ describe("tclk interop mappings", () => {
     ]);
   });
 
+  it("maps an unrecognised runtime status instead of returning undefined", () => {
+    // Both mappings document themselves as total, and A2A's "unknown" variant
+    // exists exactly for a state the mapping cannot recognise — but with no
+    // default arm it was unreachable, and a runtime-invalid status (a JS
+    // consumer, a future status this build predates) fell through to an
+    // implicit undefined the return types do not admit.
+    for (const bad of ["exploded", "", null, undefined, 42]) {
+      expect(tclkStatusToA2A(bad as TclkStatus), String(bad)).toBe("unknown");
+      // ACP's phase vocabulary has no unknown, so the fail-closed answer is a
+      // refusal that names the value rather than an invented phase.
+      expect(() => tclkStatusToAcpPhase(bad as TclkStatus), String(bad)).toThrow(/unrecognised status/);
+    }
+    // The six real statuses keep their mappings.
+    expect(statuses.map(tclkStatusToA2A)).toEqual([
+      "submitted", "submitted", "working", "completed", "failed", "canceled",
+    ]);
+    expect(statuses.map(tclkStatusToAcpPhase)).toEqual([
+      "request", "negotiation", "transaction", "completed", "rejected", "rejected",
+    ]);
+  });
+
   it("job refs bind offers to external protocols", () => {
     const offer = baseOffer({ job: acpJob(1234) });
     expect(offer.job).toEqual({ proto: "acp", id: "1234" });
