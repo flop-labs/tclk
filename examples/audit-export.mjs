@@ -22,8 +22,29 @@ if (!offersFile || !dealFile || !/^0x[0-9a-f]{64}$/.test(contract ?? "")) {
 }
 
 const room = dealRoom(contract);
-const board = parseTranscriptExport(OFFER_ROOM, readFileSync(offersFile, "utf8"));
-const deal = parseTranscriptExport(room, readFileSync(dealFile, "utf8"));
+
+// A mistyped export path is this tool's most common failure; report it the
+// way the usage error above does — name the file, exit 2 — instead of
+// letting a raw fs stack trace be the whole answer.
+function readExport(file, roomName) {
+  let text;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    const reason =
+      error?.code === "ENOENT" ? "no such file"
+      : error?.code === "EISDIR" ? "is a directory"
+      : error?.code === "EACCES" ? "permission denied"
+      : error instanceof Error ? error.message
+      : "unreadable";
+    console.error(`audit-export: cannot read ${file}: ${reason}`);
+    process.exit(2);
+  }
+  return parseTranscriptExport(roomName, text);
+}
+
+const board = readExport(offersFile, OFFER_ROOM);
+const deal = readExport(dealFile, room);
 
 let handshake;
 try {
