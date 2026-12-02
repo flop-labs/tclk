@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-flop`: `FlopRail.verifyLock` now judges the claim window against
+  the reference's own terms, which it has already proven equal to the caller's,
+  instead of re-reading the caller-owned `terms.claimByMs` after awaiting the
+  chain. A terms object mutated during that await could previously make a closed
+  claim window verify as live.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

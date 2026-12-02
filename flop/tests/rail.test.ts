@@ -263,6 +263,19 @@ describe("FlopRail", () => {
     chain.head.genesis = h(9);
     expect(await rail.verifyLock(t, ref)).toBe(false);
   });
+  it("verifies against the reference terms, not a caller copy mutated mid-check", async () => {
+    const { rail, chain, t } = setup();
+    const ref = await rail.lock(t);
+    chain.tick(34); // snapshot time T0+35s: past claimByMs (T0+30s), before refundAfterMs
+    expect(await rail.verifyLock(t, ref)).toBe(false);
+    const snapshot = chain.snapshot.bind(chain);
+    chain.snapshot = async (id?: string, at?: string) => {
+      // The caller-owned terms object changes while verifyLock awaits the chain.
+      t.claimByMs = T0 + 120_000;
+      return snapshot(id, at);
+    };
+    expect(await rail.verifyLock(t, ref)).toBe(false);
+  });
   it("fails closed on unavailable/malformed chain data and stale claim windows", async () => {
     const { rail, chain, t } = setup();
     const ref = await rail.lock(t);
