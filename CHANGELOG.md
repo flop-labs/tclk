@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `validateFrame` now fails closed on a frame type with no validator. The field
+  table is generated from the schema, so a schema that grew a new frame type
+  would have passed key checks alone and entered the state machine unvalidated;
+  the exhaustive switch now rejects it (and makes a new frame type a compile
+  error until it gets a validator).
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
