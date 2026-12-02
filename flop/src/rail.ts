@@ -384,7 +384,9 @@ export class FlopRail implements SettlementRail {
       return (
         escrow.status === "Open" &&
         snapshot.finalizedNumber < escrow.deadline &&
-        Math.max(this.now(), snapshot.timestampMs) < terms.claimByMs
+        // ref.terms was proven equal to terms above; read it, not the
+        // caller-owned copy, which may change while inspect awaits the chain.
+        Math.max(this.now(), snapshot.timestampMs) < ref.terms.claimByMs
       );
     } catch {
       return false;
