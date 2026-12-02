@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `SPEC.md` §9 no longer claims there is no FLOP-network rail binding. §5 already
+  describes the shipped `FlopRail` binding normatively; §9 now states what that
+  binding does not cover yet (point locks, the richer §8.6 policy conditions)
+  instead of contradicting §5.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

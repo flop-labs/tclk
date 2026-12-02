@@ -473,8 +473,9 @@ among several rather than the only ones available.
 
 ## 9. What is deliberately not here (yet)
 
-- No FLOP-network rail binding (comes later; the interface and encodings are already
-  compatible), no multi-hop route construction over rooms (single contract per room today; the
+- The FLOP-network rail binding (§5) covers the hash-lock subset only: `FlopRail` does
+  not implement point locks, and the richer policy conditions of §8.6 are not bound yet.
+  No multi-hop route construction over rooms (single contract per room today; the
   AMHL witness algebra plugs in above these primitives when routing lands), no k-of-n secret
   sharing (§8.4 says why, and §8.1–8.3 are what to use meanwhile), no reputation or spend
   accounting (receipts
