@@ -6,15 +6,6 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- Transcript JSON readers on runtimes without reviver source context now preserve
-  escaped nonce keys and complete numeric tokens without accepting invalid JSON or
-  changing signed text. Noncanonical nonce tokens remain rejected by verification.
-- `tclk_post_frame` now accepts exact decimal-string nonces in addition to safe integer
-  numbers, so signed Technocore nonces above JavaScript's safe-integer range are preserved
-  without precision loss. Unsafe numeric nonces (> 2^53 - 1) are rejected at the MCP schema
-  boundary rather than silently rounded.
 
 ### Added
 
@@ -53,6 +44,17 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `CHANGELOG.md`'s `[Unreleased]` section no longer splits `Fixed` in two.
+  The file declares Keep a Changelog at the top while carrying two `### Fixed`
+  headings; they are merged into one, with every existing entry preserved,
+  and the sections now sit in Added, Changed, Fixed order.
+- Transcript JSON readers on runtimes without reviver source context now preserve
+  escaped nonce keys and complete numeric tokens without accepting invalid JSON or
+  changing signed text. Noncanonical nonce tokens remain rejected by verification.
+- `tclk_post_frame` now accepts exact decimal-string nonces in addition to safe integer
+  numbers, so signed Technocore nonces above JavaScript's safe-integer range are preserved
+  without precision loss. Unsafe numeric nonces (> 2^53 - 1) are rejected at the MCP schema
+  boundary rather than silently rounded.
 - Preserve exact unrounded digit strings for bare numeric nonces above Number.MAX_SAFE_INTEGER
   (2^53 - 1, up to 19 digits) in `parseTranscriptExport`, `parseRecordJson`, and `readRoom`.
   Previously, standard `JSON.parse` rounded nanosecond-clock nonces and caused
