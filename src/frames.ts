@@ -371,6 +371,15 @@ export function validateFrame(value: unknown): TclkFrame {
       if (frame.note !== undefined) requireString(frame.note, "note");
       break;
     }
+    default: {
+      // FRAME_FIELDS is generated from the schema, so schema drift can admit a
+      // type this switch has never heard of. The never assignment makes a new
+      // TclkFrame member a compile error until it gets a validator; the fail
+      // keeps a runtime-only drift (a regenerated field table) fail-closed
+      // instead of waving the frame through on key checks alone.
+      const exhaustive: never = type;
+      fail(`no validator for frame type: ${String(exhaustive)}`);
+    }
   }
   return value as TclkFrame;
 }

@@ -37,6 +37,7 @@ import {
   tclkStatusToAcpPhase,
   tryDecodeFrame,
   validateDeadlines,
+  validateFrame,
   verifyHashPreimage,
   verifyPointWitness,
   verifySecret,
@@ -47,6 +48,7 @@ import {
   type OfferFrame,
   type TclkStatus,
 } from "../src/index.js";
+import { FRAME_FIELDS } from "../src/frame-fields.generated.js";
 
 const PAYER_DID = "did:key:z6Mk" + "f".repeat(44);
 const PAYEE_DID = "did:key:z6Mk" + "g".repeat(44);
@@ -117,6 +119,22 @@ describe("tclk frames — wire codec", () => {
     expect(() => baseOffer({ claimByMs: REFUND_AFTER })).toThrow(/strictly before/);
     expect(() => baseOffer({ from: "did:web:evil" })).toThrow(/from is malformed/);
     expect(() => baseOffer({ rails: [] })).toThrow(/rails/);
+  });
+
+  it("fails closed on a frame type the schema admits but no validator covers", () => {
+    // FRAME_FIELDS is generated from the schema, so a schema that grows a ninth
+    // frame type reaches validateFrame with a key set but no switch case. Key
+    // checks alone must not wave it through: an unvalidated frame type is a
+    // fail-open on the money path.
+    const fields = FRAME_FIELDS as Record<string, { allowed: string[]; required: string[] }>;
+    fields["mystery"] = { allowed: ["type", "from"], required: ["type", "from"] };
+    try {
+      expect(() => validateFrame({ type: "mystery", from: PAYER_DID })).toThrow(/no validator/);
+    } finally {
+      delete fields["mystery"];
+    }
+    // With the drift removed the same type is simply unknown again.
+    expect(() => validateFrame({ type: "mystery", from: PAYER_DID })).toThrow(/unknown frame type/);
   });
 
   it("rejects odd-length pre-signature scalar encodings", () => {
