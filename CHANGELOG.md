@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `examples/htlc-walkthrough.md`'s curl flow now posts in the rooms SPEC §2 mandates —
+  offer and accept in `tclk-offers`, lock/reveal/refund in the derived deal room through
+  the signed lane — instead of a single demo room whose records a fold would reject for
+  the wrong room. The page no longer calls the deal room a private mailbox: it is
+  signed-only and unlisted, but not confidential, and the transcript stays public.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
