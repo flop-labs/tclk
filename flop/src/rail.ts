@@ -67,7 +67,12 @@ const bytes = (hex: string) => hexToBytes(hex.slice(2));
 export function flopAccountFromDid(did: string): string {
   if (typeof did !== "string" || !did.startsWith("did:key:z"))
     throw new Error("flop: invalid party DID");
-  const key = base58.decode(did.slice(9));
+  let key: Uint8Array;
+  try {
+    key = base58.decode(did.slice(9));
+  } catch {
+    throw new Error("flop: invalid party DID");
+  }
   if (
     key.length !== 34 ||
     key[0] !== 0xed ||
@@ -131,11 +136,16 @@ function parseRef(value: string): Reference {
     value.length > 3500
   )
     throw new Error("flop: malformed reference");
-  const ref: Reference = JSON.parse(
-    new TextDecoder("utf-8", { fatal: true }).decode(
-      base64urlnopad.decode(value.slice(6)),
-    ),
-  );
+  let ref: Reference;
+  try {
+    ref = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(
+        base64urlnopad.decode(value.slice(6)),
+      ),
+    );
+  } catch {
+    throw new Error("flop: malformed reference");
+  }
   if (
     !ref ||
     ref.v !== 1 ||
@@ -352,6 +362,16 @@ export class FlopRail implements SettlementRail {
     const snapshot = await this.snapshot(ref.escrow);
     const anchor = await this.snapshot(undefined, ref.anchor);
     const escrow = snapshot.escrow;
+    // A chain-supplied policy that cannot be canonicalized (missing, circular,
+    // holding an unsupported value) is a mismatch, not a raw canonicalizer error.
+    let policyMatches = false;
+    try {
+      policyMatches =
+        !!escrow &&
+        canonicalJson(escrow.policy) === canonicalJson(policy(ref));
+    } catch {
+      policyMatches = false;
+    }
     if (
       snapshot.genesis !== ref.genesis ||
       anchor.genesis !== ref.genesis ||
@@ -362,7 +382,7 @@ export class FlopRail implements SettlementRail {
       escrow.funder !== flopAccountFromDid(ref.terms.payer) ||
       escrow.payee !== flopAccountFromDid(ref.terms.payee) ||
       escrow.amount !== ref.terms.amount ||
-      canonicalJson(escrow.policy) !== canonicalJson(policy(ref)) ||
+      !policyMatches ||
       !Number.isSafeInteger(escrow.createdBlock) ||
       escrow.createdBlock < anchor.number ||
       escrow.createdBlock > snapshot.number ||

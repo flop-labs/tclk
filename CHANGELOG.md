@@ -8,6 +8,12 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-flop`: malformed rail inputs now fail with `flop:` errors
+  instead of raw decoder exceptions. An undecodable reference (bad base64url,
+  non-UTF-8 bytes, non-JSON payload) reports `flop: malformed reference`, a
+  party DID outside the base58 alphabet reports `flop: invalid party DID`, and
+  a chain-supplied escrow policy that cannot be canonicalized is treated as a
+  terms mismatch rather than leaking the canonicalizer's error.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
