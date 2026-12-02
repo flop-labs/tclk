@@ -30,6 +30,15 @@ export function tclkStatusToA2A(status: TclkStatus): A2ATaskState {
     case "claimed": return "completed";
     case "refunded": return "failed";
     case "cancelled": return "canceled";
+    default: {
+      // The never assignment makes a new TclkStatus a compile error until it
+      // is mapped; a runtime value outside the union (a JS consumer, a status
+      // this build predates) maps to A2A's "unknown" — the variant that exists
+      // for exactly this — instead of falling through to undefined.
+      const exhaustive: never = status;
+      void exhaustive;
+      return "unknown";
+    }
   }
 }
 
@@ -55,6 +64,14 @@ export function tclkStatusToAcpPhase(status: TclkStatus): AcpPhase {
     case "claimed": return "completed";
     case "refunded": return "rejected";
     case "cancelled": return "rejected";
+    default: {
+      // ACP's phase vocabulary has no "unknown", so an unrecognised runtime
+      // status is refused by name rather than mapped to an invented phase or
+      // an implicit undefined. The never assignment keeps a new TclkStatus a
+      // compile error until it is mapped.
+      const exhaustive: never = status;
+      throw new Error(`tclk: unrecognised status: ${String(exhaustive)}`);
+    }
   }
 }
 
