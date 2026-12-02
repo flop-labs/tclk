@@ -35,6 +35,39 @@ describe("adaptor round trip", () => {
       .toEqual({ valid: true });
   });
 
+  it("refuses a statement beside a completed signature instead of ignoring it", () => {
+    const paymentKey = h.tclk_whoami().paymentPublicKey!;
+    const offer = h.tclk_make_offer({ ...HASH_OFFER, lock: "point", paymentKey });
+    const accept = h.tclk_accept_offer({ offer: offer.line, from: PAYEE_DID });
+    const pre = h.tclk_adaptor_presign({ msg: MSG, statement: accept.statement });
+    if (!pre.ok) throw new Error(pre.error);
+    const adapted = h.tclk_adaptor_adapt({ presig: pre.presig, witness: accept.secret });
+    if (!adapted.ok) throw new Error(adapted.error);
+
+    // The signature alone verifies, as before.
+    expect(h.tclk_adaptor_verify({ publicKey: paymentKey, msg: MSG, signature: adapted.signature }))
+      .toEqual({ kind: "signature", valid: true });
+    // Beside a signature, a statement used to be silently dropped: the caller could
+    // believe the statement had been checked when nothing read it. Refuse it — with
+    // the real statement and with a malformed one alike, since neither is examined.
+    expect(() =>
+      h.tclk_adaptor_verify({
+        publicKey: paymentKey,
+        msg: MSG,
+        statement: accept.statement,
+        signature: adapted.signature,
+      }),
+    ).toThrow(/`statement` belongs with `presig`/);
+    expect(() =>
+      h.tclk_adaptor_verify({
+        publicKey: paymentKey,
+        msg: MSG,
+        statement: "0x00",
+        signature: adapted.signature,
+      }),
+    ).toThrow(/`statement` belongs with `presig`/);
+  });
+
   it("wants exactly one of `presig` or `signature`", () => {
     const publicKey = h.tclk_whoami().paymentPublicKey!;
     const presig = { nonce: publicKey, s: `0x${"01".repeat(32)}` };

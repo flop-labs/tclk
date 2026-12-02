@@ -305,12 +305,13 @@ export function createServer(options: HandlerOptions = {}): McpServer {
     {
       description:
         "Verify a pre-signature (pass `presig` and `statement`) or a completed signature " +
-        "(pass `signature`). Public inputs only.",
+        "(pass `signature` alone — a `statement` beside it is refused, not ignored). " +
+        "Public inputs only.",
       annotations: READS,
       inputSchema: {
         publicKey: z.string().describe("33-byte SEC1 hex signer key."),
         msg: z.string().describe("0x-hex message."),
-        statement: z.string().optional(),
+        statement: z.string().optional().describe("Point statement T; presig path only."),
         presig: presig.optional(),
         signature: presig.optional(),
       },

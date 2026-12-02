@@ -350,6 +350,15 @@ export function createHandlers(options: HandlerOptions = {}) {
           ),
         };
       }
+      // A completed signature is verified against the key and message alone. A
+      // statement riding beside it would be silently dropped, and the caller could
+      // read `valid: true` as "the statement checked out" when nothing examined it.
+      if (input.statement !== undefined) {
+        fail(
+          "`statement` belongs with `presig`: a completed `signature` is verified " +
+            "without one, so drop `statement` or pass `presig` instead",
+        );
+      }
       return {
         kind: "signature" as const,
         valid: schnorrAdaptor.verifySignature(input.publicKey, input.msg, input.signature!),
