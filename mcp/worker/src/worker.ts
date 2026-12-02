@@ -354,6 +354,35 @@ function presignRefusal(): unknown {
   };
 }
 
+/**
+ * `tclk_whoami` with its notes corrected for a deployment that holds no keys.
+ *
+ * The shared handler's notes end "set TECHNOCORE_SIGNING_KEY …" and "set
+ * TCLK_PAYMENT_KEY …" — right beside one agent, and a trap here: either binding
+ * makes this Worker refuse every request with a 503, so a caller who follows the
+ * notes takes the whole deployment down. The identities reported are the handler's
+ * own (`null`, because there are none); only the remedy changes, to the places a
+ * key can actually be used.
+ */
+function whoamiResult(handlers: Handlers): unknown {
+  const result = handlers.tclk_whoami();
+  const notes: string[] = [];
+  if (result.did === null) {
+    notes.push(
+      "no signing key: this hosted server holds none and cannot be given one — sign " +
+        "frames yourself (tclk_post_frame returns the signing challenge), or run the " +
+        "stdio build with TECHNOCORE_SIGNING_KEY set there",
+    );
+  }
+  if (result.paymentPublicKey === null) {
+    notes.push(
+      "no payment key: this hosted server holds none — make adaptor pre-signatures " +
+        "in the stdio build with TCLK_PAYMENT_KEY set there, or client-side",
+    );
+  }
+  return { ...result, notes };
+}
+
 async function callTool(
   handlers: Handlers,
   name: string,
@@ -361,6 +390,7 @@ async function callTool(
 ): Promise<unknown> {
   if (name === "tclk_adaptor_presign") return presignRefusal();
   if (name === "tclk_post_frame") return postFrame(handlers, args);
+  if (name === "tclk_whoami") return whoamiResult(handlers);
 
   const handler = (handlers as unknown as Record<string, (input: unknown) => unknown>)[name];
   // Unreachable via `handleRpc`, which looks the name up in the manifest first. Kept

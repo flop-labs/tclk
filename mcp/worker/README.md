@@ -74,8 +74,10 @@ collects is request metadata for one path with no query string.
 Everything else — the frame builders, `tclk_decode`, `tclk_apply_transcript`,
 `tclk_verify_secret`, the three public-input adaptor tools, `tclk_read_room`,
 `tclk_whoami` — runs here exactly as it does over stdio. `tclk_whoami` reports `null` for
-both identities; its `notes` still name the two environment variables, which is the stdio
-build's text and is worth reading as "these exist, elsewhere".
+both identities, and its `notes` say why in this deployment's own terms: the hosted
+server holds no key and cannot be given one, so signing and pre-signing belong in the
+stdio build or client-side. (The stdio build's notes end "set …" for the two variables;
+here either binding is a 503, so that remedy is not repeated.)
 
 ## Run it locally
 

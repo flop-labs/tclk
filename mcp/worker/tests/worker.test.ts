@@ -454,6 +454,21 @@ describe("no environment variable this build refuses is ever recommended", () =>
     expect(accept.inputSchema.required ?? []).not.toContain("paymentKey");
   });
 
+  it("tclk_whoami notes do not recommend setting a binding this build refuses", async () => {
+    const who = await callTool("tclk_whoami", {});
+    expect(who.value.did).toBeNull();
+    expect(who.value.paymentPublicKey).toBeNull();
+    const notes = (who.value.notes as string[]).join("\n");
+    // The stdio build's notes end "set TECHNOCORE_SIGNING_KEY …" / "set
+    // TCLK_PAYMENT_KEY …". On this deployment either binding is a 503 for every
+    // request, so the notes must name where keys belong instead of recommending
+    // the one remedy that takes the whole deployment down.
+    expect(notes).not.toContain("set TECHNOCORE_SIGNING_KEY");
+    expect(notes).not.toContain("set TCLK_PAYMENT_KEY");
+    expect(notes).toContain("hosted server");
+    expect(notes).toContain("stdio");
+  });
+
   it("tells a point-lock acceptor to pass the key, not to set the env var", async () => {
     const now = Date.now();
     const offer = await callTool("tclk_make_offer", {
