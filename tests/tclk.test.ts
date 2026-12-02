@@ -14,6 +14,7 @@ import {
   MAX_FRAME_CHARS,
   TCLK_PREFIX,
   applyFrame,
+  canonicalJson,
   contractId,
   dealRoom,
   decodeFrame,
@@ -26,6 +27,7 @@ import {
   makeAccept,
   makeOffer,
   MemoryRail,
+  offerId,
   openContract,
   parseStateNoteValue,
   OFFER_ROOM,
@@ -141,6 +143,48 @@ describe("tclk frames — wire codec", () => {
     const offer = baseOffer();
     const tampered = { ...offer, amount: "2000000" };
     expect(() => decodeFrame(TCLK_PREFIX + JSON.stringify(tampered))).toThrow(/offer id mismatch/);
+  });
+
+  it("refuses a frame line that is not the canonical encoding", () => {
+    const offer = baseOffer({ job: a2aJob("task-3f", "ctx-1") });
+    const line = encodeFrame(offer);
+    expect(decodeFrame(line)).toEqual(offer);
+
+    // Same frame, different bytes. The signature covers the line, so a
+    // decoder that accepts every spelling lets two conforming readers fold
+    // one signed line differently (#252).
+    const reversed = Object.fromEntries(Object.entries(offer).reverse());
+    const variants: Array<[string, string]> = [
+      ["reordered keys", TCLK_PREFIX + JSON.stringify(reversed)],
+      ["space after a colon", line.replace('":"', '": "')],
+      ["escaped key spelling", line.replace("task-3f", "t\\u0061sk-3f")],
+      ["exponent number spelling", line.replace(`"claimByMs":${CLAIM_BY}`, '"claimByMs":1.7567036e12')],
+      ["trailing space", `${line} `],
+      ["double prefix space", `tclk1  ${line.slice(TCLK_PREFIX.length)}`],
+    ];
+    for (const [name, variant] of variants) {
+      expect(() => decodeFrame(variant), name).toThrow(/canonical encoding/);
+      expect(tryDecodeFrame(variant), name).toBeNull();
+    }
+
+    // A historical line with a legacy rail spelling is still canonical:
+    // the comparison preserves values, so replay compatibility survives
+    // even though new emission refuses the same frame.
+    const fields = {
+      type: "offer" as const,
+      from: PAYER_DID,
+      role: "payer" as const,
+      amount: "1000",
+      asset: "PAPER",
+      lock: "hash" as const,
+      rails: ["combat", "paper"],
+      claimByMs: CLAIM_BY,
+      refundAfterMs: REFUND_AFTER,
+      expiresMs: EXPIRES,
+      nonce: "0011223344556677",
+    };
+    const historical = { ...fields, id: offerId(fields) };
+    expect(decodeFrame(`${TCLK_PREFIX}${canonicalJson(historical)}`)).toEqual(historical);
   });
 
   it("two offers with the same terms but different nonces serialize differently (dupe filter)", () => {

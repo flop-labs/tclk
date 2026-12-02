@@ -488,7 +488,21 @@ export function decodeFrame(text: string): TclkFrame {
   } catch {
     fail("frame is not valid JSON");
   }
-  return validateFrame(parsed);
+  const frame = validateFrame(parsed);
+  // The line itself must be the canonical encoding, not merely parse to a
+  // valid frame: key order, separators, escape spellings and number
+  // spellings are all part of the signed bytes, and a decoder that accepts
+  // every spelling lets two conforming readers fold one signed line
+  // differently. encodeFrame is deliberately not reused for the comparison:
+  // its emission-rail registry refuses historical rail spellings that
+  // decoding must keep replaying. canonicalJson preserves values (legacy
+  // spellings, duplicate rail entries, array order), so a historical
+  // canonical line still passes. Duplicate object members are refused as
+  // a consequence: parsing keeps one value, re-encoding writes one member.
+  if (text !== TCLK_PREFIX + toAscii(canonicalJson(frame))) {
+    fail("frame line is not the canonical encoding");
+  }
+  return frame;
 }
 
 /**
