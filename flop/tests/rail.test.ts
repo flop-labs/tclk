@@ -384,6 +384,65 @@ describe("wallet recovery and duplicate submissions", () => {
   });
 });
 
+describe("malformed input error reporting", () => {
+  it("reports undecodable references as flop errors, not raw decoder exceptions", async () => {
+    const { recoverFlopReference } = await import("../src/rail.js");
+    const { rail, t } = setup();
+    const badRefs = [
+      "flop1.!!!",
+      // Valid base64url carrying bytes that are not UTF-8.
+      `flop1.${base64urlnopad.encode(Uint8Array.from([0xff, 0xfe]))}`,
+      // Valid UTF-8 that is not JSON.
+      `flop1.${base64urlnopad.encode(new TextEncoder().encode("not json"))}`,
+    ];
+    for (const bad of badRefs) {
+      await expect(rail.claim(bad, secret)).rejects.toThrow(
+        "flop: malformed reference",
+      );
+      await expect(rail.refund(bad)).rejects.toThrow(
+        "flop: malformed reference",
+      );
+      expect(() => recoverFlopReference(bad, h(99))).toThrow(
+        "flop: malformed reference",
+      );
+      expect(await rail.verifyLock(t, bad)).toBe(false);
+    }
+  });
+
+  it("reports an undecodable party DID as a flop error before sending", async () => {
+    const { rail, chain, t } = setup();
+    // "0" is outside the base58 alphabet.
+    expect(() => flopAccountFromDid("did:key:z0")).toThrow(
+      "flop: invalid party DID",
+    );
+    await expect(rail.lock({ ...t, payer: "did:key:z0" })).rejects.toThrow(
+      "flop: invalid party DID",
+    );
+    expect(chain.opens).toBe(0);
+  });
+
+  it("reports an uncanonicalizable escrow policy as a terms mismatch", async () => {
+    const { rail, chain, t } = setup();
+    const ref = await rail.lock(t);
+    (chain.held as any).policy = undefined;
+    expect(await rail.verifyLock(t, ref)).toBe(false);
+    await expect(rail.claim(ref, secret)).rejects.toThrow(
+      "flop: escrow does not match the agreed terms",
+    );
+    const circular: any = { combinator: "And", clauses: [] };
+    circular.self = circular;
+    (chain.held as any).policy = circular;
+    await expect(rail.claim(ref, secret)).rejects.toThrow(
+      "flop: escrow does not match the agreed terms",
+    );
+    await expect(rail.refund(ref)).rejects.toThrow(
+      "flop: escrow does not match the agreed terms",
+    );
+    expect(chain.claims).toBe(0);
+    expect(chain.refunds).toBe(0);
+  });
+});
+
 describe("post-journal admission", () => {
   it("refuses to send when the local clock reaches claimByMs during journaling", async () => {
     const chain = new Chain();
