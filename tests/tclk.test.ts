@@ -471,6 +471,24 @@ describe("tclk MemoryRail (reference rail predicates)", () => {
   it("lockTerms refuses a contract that is not accepted yet", () => {
     expect(() => lockTerms(openContract(baseOffer()))).toThrow(/not accepted/);
   });
+
+  it("lock snapshots the terms so later mutation cannot rewrite the lock", async () => {
+    const { rail, lock, terms } = railFixture();
+    const original = { ...terms };
+    const ref = await rail.lock(terms);
+
+    // The caller still owns the object it passed in and may reuse or mutate
+    // it; the escrow the rail holds must not move with it.
+    terms.amount = "999999999";
+    terms.statement = generateHashLock().hash;
+    terms.refundAfterMs = T0;
+
+    expect(await rail.verifyLock(original, ref)).toBe(true);
+    expect(await rail.verifyLock(terms, ref)).toBe(false);
+    await expect(rail.refund(ref)).rejects.toThrow(/before refundAfterMs/);
+    await rail.claim(ref, lock.preimage);
+    expect(rail.status(ref)).toBe("claimed");
+  });
 });
 
 describe("tclk venue binding", () => {

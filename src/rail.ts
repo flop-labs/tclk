@@ -87,7 +87,11 @@ export class MemoryRail implements SettlementRail {
     if (this.clock() >= terms.refundAfterMs) {
       throw new Error("tclk: refusing to lock into an already-open refund window");
     }
-    this.locks.set(terms.contract, { terms, status: "locked" });
+    // Snapshot the terms: the caller still owns the object it passed in, and
+    // mutating it after the lock must not rewrite the escrow the rail holds
+    // (claim/refund read the stored statement and deadlines). LockTerms is
+    // all primitives, so a shallow copy is a complete snapshot.
+    this.locks.set(terms.contract, { terms: { ...terms }, status: "locked" });
     return terms.contract;
   }
 
