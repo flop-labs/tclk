@@ -253,7 +253,11 @@ export class PolkadotFlopChain implements FlopChain {
         "flop: finalized open lacks exactly one EscrowOpened event",
         result.txHash.toHex(),
       );
-    const id = events[0].event.data[0].toString();
+    // The transaction finalized, so its hash is the recovery handle for the
+    // escrow id: a missing event payload must report it, not lose it to a
+    // TypeError the way the branches above avoid.
+    const opened = events[0].event.data?.[0];
+    const id = opened == null ? "" : opened.toString();
     if (!HEX32.test(id))
       throw new FlopTransactionError(
         "flop: malformed EscrowOpened id",
