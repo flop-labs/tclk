@@ -8,6 +8,12 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- The MCP README's `tclk_read_room` section now says what the tool description
+  already promised: a window read can set a message whose envelope will not
+  normalize aside in `malformed` (with its seq and the reason), so `records` may be
+  a subset of what the venue served and `count` counts only the records that
+  normalized. The `full: true` export's opposite rule — one bad row refuses the
+  whole file — is stated beside it.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

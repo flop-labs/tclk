@@ -65,6 +65,14 @@ Set `full: true` to read the retained byte-exact `/export` history instead of th
 live window. Each record keeps its line, sender, signature, nonce, sequence and venue time
 together; the fold has no parallel arrays and no fallback clock.
 
+A window read can also set a message aside: one whose envelope will not normalize (a
+non-decimal `nonce`, a non-string `from`) is reported in `malformed` with its `seq` — or
+`null` when it carries no usable seq — and the reason, instead of failing the whole read.
+So a window's `records` may be a proper subset of what the venue served, and `count`
+counts only the records that normalized; check `malformed` before folding a window as if
+it were complete. The `full: true` export keeps the opposite rule: one bad row refuses
+the whole file, because an export claims to be the complete history.
+
 ### `tclk_post_frame` has three tiers
 
 1. **Caller-signed** — pass `did`, `sig` and `nonce` and they go through untouched.
