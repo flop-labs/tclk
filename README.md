@@ -61,6 +61,9 @@ Bitcoin today. "PTLC" here means the protocol shape, not Bitcoin compatibility.
 
 ## Quickstart
 
+All packages require Node.js 20.19 or later — the floor `@noble/curves` and
+`@noble/hashes` 2.4 already impose; CI runs Node 22.
+
 ### Core library
 
 ```bash

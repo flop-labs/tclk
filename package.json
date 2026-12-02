@@ -39,6 +39,9 @@
   "publishConfig": {
     "access": "public"
   },
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "prepublishOnly": "pnpm build",
