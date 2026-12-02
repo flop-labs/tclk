@@ -15,6 +15,12 @@ All notable changes to this project are documented here. Format follows
   numbers, so signed Technocore nonces above JavaScript's safe-integer range are preserved
   without precision loss. Unsafe numeric nonces (> 2^53 - 1) are rejected at the MCP schema
   boundary rather than silently rounded.
+- `tclk_accept_offer` now refuses an offer whose `expiresMs` has passed, or whose refund
+  window is already open, before minting a lock secret. The state machine rejects an
+  accept at or after `expiresMs` and refuses every lock once the refund window is open,
+  so the secret minted for such an offer could never open anything; the builder now
+  fails closed at the same deadlines instead of handing back a live-looking secret for
+  a dead deal.
 
 ### Added
 

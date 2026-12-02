@@ -159,6 +159,21 @@ export function createHandlers(options: HandlerOptions = {}) {
      */
     tclk_accept_offer(input: AcceptOfferInput) {
       const offer = asOffer(input.offer);
+      // Refuse before minting, mirroring the machine's own deadlines: an accept at or
+      // after `expiresMs` can never fold, and once the refund window is open no lock
+      // can ever follow an accept. Either way the secret minted below could never
+      // open anything, and minting it would hand the caller a live-looking secret
+      // for a deal that is already dead.
+      const nowMs = Date.now();
+      if (nowMs >= offer.expiresMs) {
+        fail(`offer has expired: expiresMs ${offer.expiresMs} is not after now (${nowMs})`);
+      }
+      if (nowMs >= offer.refundAfterMs) {
+        fail(
+          `the refund window is already open: refundAfterMs ${offer.refundAfterMs} is not ` +
+            `after now (${nowMs}), so no lock could follow this accept`,
+        );
+      }
       const acceptorKey =
         input.paymentKey ?? (offer.lock === "point" ? (paymentPublicKey() ?? undefined) : undefined);
       if (offer.lock === "point" && acceptorKey === undefined) {
