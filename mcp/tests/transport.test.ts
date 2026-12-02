@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ed25519 } from "@noble/curves/ed25519.js";
 
 import { canonicalMessage, signerFromSeed } from "../src/signing.js";
+import { createClient } from "../src/technocore.js";
 import { createHandlers } from "../src/tools.js";
 import { HASH_OFFER, PAYER_SEED, fakeFetch, hexToBytes } from "./fixtures.js";
 
@@ -312,6 +313,48 @@ describe("tclk_read_room", () => {
     const h = createHandlers({ env: {}, fetch: fetchLike });
     await expect(h.tclk_read_room({ room: "Lobby!" })).rejects.toThrow(/bad room name/);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("technocore client timeouts", () => {
+  it("bounds a hung request with a timeout instead of hanging the tool call", async () => {
+    // A venue that accepts the connection and never answers: the fetch settles only
+    // when its abort signal fires (or after 200ms, so a client that passes no signal
+    // fails this test quickly instead of hanging the suite).
+    const hungFetch = (_url: string, init?: RequestInit): Promise<Response> =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(new Response("ok", { status: 200 })), 200);
+        init?.signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(init.signal?.reason ?? new Error("aborted"));
+        });
+      });
+    const client = createClient({ fetch: hungFetch, timeoutMs: 10 });
+    await expect(
+      client.postSigned("tclk-offers", { did: signer.did, sig: "x".repeat(86), nonce: 1, text: "tclk1 x" }),
+    ).rejects.toThrow(/timed out/);
+    await expect(client.readRoom("tclk-offers")).rejects.toThrow(/timed out/);
+    await expect(client.exportRoom("tclk-offers")).rejects.toThrow(/timed out/);
+  });
+
+  it("passes an abort signal on every request, and a healthy venue still answers", async () => {
+    const seen: (AbortSignal | undefined)[] = [];
+    const client = createClient({
+      fetch: async (_url: string, init?: RequestInit) => {
+        seen.push(init?.signal ?? undefined);
+        return new Response("ok 1", { status: 200 });
+      },
+    });
+    await expect(
+      client.postSigned("tclk-offers", { did: signer.did, sig: "x".repeat(86), nonce: 1, text: "tclk1 x" }),
+    ).resolves.toBe("ok 1");
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toBeInstanceOf(AbortSignal);
+  });
+
+  it("refuses a timeout that cannot bound anything", () => {
+    expect(() => createClient({ timeoutMs: 0 })).toThrow(/timeoutMs/);
+    expect(() => createClient({ timeoutMs: Number.NaN })).toThrow(/timeoutMs/);
   });
 });
 

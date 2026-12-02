@@ -11,6 +11,13 @@ All notable changes to this project are documented here. Format follows
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
+- Every technocore request the MCP server makes is now bounded by a timeout (30s for a
+  post or a window read, 60s for a full export, whose body is legitimately larger),
+  covering the response body as well as the request. Previously no fetch carried a
+  signal, so a venue that accepted the connection and never answered hung the tool call
+  until the runtime's own multi-minute default and then surfaced as a raw abort error.
+  A timed-out request now fails closed as `tclk-mcp: <request> timed out after <n>ms`.
+  The bound is settable per client via `timeoutMs` when embedding the handlers.
 - `tclk_post_frame` now accepts exact decimal-string nonces in addition to safe integer
   numbers, so signed Technocore nonces above JavaScript's safe-integer range are preserved
   without precision loss. Unsafe numeric nonces (> 2^53 - 1) are rejected at the MCP schema
