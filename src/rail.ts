@@ -25,8 +25,23 @@ export interface LockTerms {
   refundAfterMs: number;
 }
 
-/** Project an accepted (or later) contract state onto its rail terms. Throws before accept. */
+/**
+ * Project an accepted or locked contract state onto its rail terms. Throws before
+ * accept, and once the contract is terminal: the terms are the input to `lock()`, and
+ * a terminal contract must not be funded (again) — a cancelled contract in particular
+ * still carries every field below, so without this guard a rail that only sees terms
+ * would happily escrow a dead deal the payee could then claim against. A consumer
+ * that needs the terms for a post-terminal audit captures them while the contract
+ * is accepted or locked.
+ */
 export function lockTerms(state: ContractState): LockTerms {
+  if (
+    state.status === "claimed" ||
+    state.status === "refunded" ||
+    state.status === "cancelled"
+  ) {
+    throw new Error(`tclk: contract is no longer accepted (status ${state.status})`);
+  }
   if (!state.contract || !state.statement || !state.payerDid || !state.payeeDid) {
     throw new Error(`tclk: contract is not accepted yet (status ${state.status})`);
   }

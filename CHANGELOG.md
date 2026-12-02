@@ -8,6 +8,12 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `lockTerms` now refuses a terminal contract (`claimed`, `refunded`, `cancelled`)
+  instead of projecting fundable terms from it. A cancelled contract still carried
+  every field the projection checked, so its terms could be handed to a rail and
+  locked — and then claimed against, undoing the cancellation at the rail. Terms
+  are still available while a contract is `accepted` or `locked`; a post-terminal
+  audit captures them then.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
