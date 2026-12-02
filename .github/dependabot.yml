@@ -11,9 +11,9 @@ updates:
   # is the point, and grouping keeps a routine week to one reviewable pull request.
   #
   # One entry, at the root: the library IS the root package and pnpm-workspace.yaml declares
-  # `mcp/` as the only child, so the root manifest plus pnpm-lock.yaml covers both. If a bump
-  # to something only `mcp/` depends on never appears, add a second entry with
-  # `directory: "/mcp"` rather than assuming it is quiet.
+  # `mcp/` and `flop/` as the workspace children, so the root manifest plus the single
+  # pnpm-lock.yaml covers the workspace. If a bump to something only a child depends on never
+  # appears, add an entry for that child's directory rather than assuming it is quiet.
   - package-ecosystem: npm
     directory: /
     schedule:
