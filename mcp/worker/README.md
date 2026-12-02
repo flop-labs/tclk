@@ -198,7 +198,8 @@ the generated file.
 **Argument checking is shallower here than over stdio.** The stdio server validates every
 argument with zod before a handler sees it. The Worker checks the same schemas — the
 generated JSON Schema *is* those schemas — but only shallowly: required keys present,
-top-level types right, enums honoured, answered as `-32602`. Anything deeper falls to the
+top-level types right, enums honoured, and no argument the schema's
+`additionalProperties: false` forbids, answered as `-32602`. Anything deeper falls to the
 library one layer down, which is strict on purpose and fails closed, and its message comes
 back as an `isError` tool result with the same text a stdio client would see. The
 difference you can observe is which of the two says no, not whether something bad gets

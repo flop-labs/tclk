@@ -424,6 +424,54 @@ describe("HTTP and JSON-RPC framing", () => {
     expect(badEnum.body.error.code).toBe(-32602);
   });
 
+  it("-32602 on an argument the advertised schema forbids (additionalProperties: false)", async () => {
+    // A typo'd argument must be refused at the boundary, not silently ignored:
+    // `ful: true` previously ran a window read while the caller believed it had
+    // asked for the full export.
+    const { fetchLike } = fakeFetch([
+      { body: "", json: { room: "lobby", count: 0, last_seq: 0, messages: [] } },
+    ]);
+    const typo = await rpc(
+      "tools/call",
+      { name: "tclk_read_room", arguments: { room: "lobby", ful: true } },
+      fetchLike,
+    );
+    expect(typo.body.error?.code).toBe(-32602);
+    expect(typo.body.error?.message).toContain("ful");
+
+    // The same refusal on a builder tool: an argument its schema does not name.
+    const extra = await rpc("tools/call", {
+      name: "tclk_decode",
+      arguments: { line: "tclk1 x", bogus: 1 },
+    });
+    expect(extra.body.error?.code).toBe(-32602);
+    expect(extra.body.error?.message).toContain("bogus");
+  });
+
+  it("-32602 on a __proto__ argument key instead of treating it as known", async () => {
+    // `properties["__proto__"]` resolves through the prototype chain to
+    // Object.prototype, which a naive lookup mistakes for a known property.
+    const response = await handleRequest(
+      new Request(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "tclk_read_room",
+            arguments: JSON.parse('{"room":"lobby","__proto__":{"polluted":true}}'),
+          },
+        }),
+      }),
+      ENV,
+    );
+    const body = (await response.json()) as any;
+    expect(body.error?.code).toBe(-32602);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
   it("413s an oversized body", async () => {
     const response = await handleRequest(
       new Request(url, {

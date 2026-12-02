@@ -11,6 +11,12 @@ All notable changes to this project are documented here. Format follows
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
+- The hosted Worker now enforces the `additionalProperties: false` its tool schemas
+  advertise: an argument the schema does not name is refused with `-32602` instead of
+  being silently ignored, so a typo such as `ful: true` on `tclk_read_room` no longer
+  runs a window read while the caller believes it asked for the full export. The check
+  uses own-property lookup, so a `__proto__` argument key is refused as unknown rather
+  than mistaken for a known property through the prototype chain.
 - `tclk_post_frame` now accepts exact decimal-string nonces in addition to safe integer
   numbers, so signed Technocore nonces above JavaScript's safe-integer range are preserved
   without precision loss. Unsafe numeric nonces (> 2^53 - 1) are rejected at the MCP schema

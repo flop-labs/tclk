@@ -281,8 +281,19 @@ function checkArguments(tool: ManifestTool, args: Record<string, unknown>): stri
     if (args[key] === undefined) return `missing required argument \`${key}\``;
   }
   const properties = isPlainObject(schema.properties) ? schema.properties : {};
+  // Every generated schema advertises `additionalProperties: false`; honour it.
+  // An argument the schema does not name — a typo like `ful` for `full` — was
+  // previously skipped silently, so the call ran with different meaning than the
+  // caller asked for. `Object.hasOwn` matters: `properties["__proto__"]` resolves
+  // through the prototype chain to `Object.prototype`, which a plain lookup would
+  // mistake for a known property.
+  const forbidAdditional = (schema as { additionalProperties?: unknown }).additionalProperties === false;
   for (const [key, value] of Object.entries(args)) {
     if (value === undefined) continue;
+    if (!Object.hasOwn(properties, key)) {
+      if (forbidAdditional) return `unknown argument \`${key}\``;
+      continue;
+    }
     const property = properties[key];
     if (!isPlainObject(property)) continue;
     const reason = checkProperty(key, property, value);
