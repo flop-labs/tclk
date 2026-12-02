@@ -24,12 +24,23 @@ export class FlopTransactionError extends Error {
     super(message);
   }
 }
+/** Node clamps a setTimeout delay above 2^31-1 to 1ms; refuse what the timer cannot honour. */
+const MAX_TIMEOUT_MS = 2_147_483_647;
+function validTimeout(timeoutMs: number): boolean {
+  return (
+    Number.isSafeInteger(timeoutMs) &&
+    timeoutMs >= 1 &&
+    timeoutMs <= MAX_TIMEOUT_MS
+  );
+}
 /** Exported for transport tests; never retries a possibly submitted transaction. */
 export function finalizedTransaction(
   tx: SubmittableExtrinsic<"promise">,
   signer: KeyringPair,
   timeoutMs: number,
 ): Promise<ISubmittableResult> {
+  if (!validTimeout(timeoutMs))
+    return Promise.reject(new Error("flop: invalid transaction timeout"));
   return new Promise((resolve, reject) => {
     let settled = false;
     let unsubscribe: (() => void) | undefined;
@@ -114,7 +125,7 @@ export class PolkadotFlopChain implements FlopChain {
     private readonly signer?: KeyringPair,
     private readonly timeoutMs = 120_000,
   ) {
-    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1)
+    if (!validTimeout(timeoutMs))
       throw new Error("flop: invalid transaction timeout");
     if (signer) {
       if (signer.type !== "ed25519" || signer.publicKey.length !== 32)

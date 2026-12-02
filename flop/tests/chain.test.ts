@@ -73,6 +73,29 @@ describe("finalized transaction lifecycle", () => {
     expect(error.message).not.toContain("SECRET");
     expect(error.txHash).toBe(h);
   });
+  it.each([2 ** 31, Number.NaN, 0, -1, 1.5])(
+    "refuses a timeout the timer cannot honour (%s) without submitting",
+    async (timeoutMs) => {
+      const tx = transaction(async () => vi.fn());
+      await expect(
+        finalizedTransaction(tx, signer, timeoutMs),
+      ).rejects.toThrow("flop: invalid transaction timeout");
+      expect(tx.signAndSend).not.toHaveBeenCalled();
+    },
+  );
+  it("accepts the largest timeout the timer can honour", async () => {
+    const tx = transaction(async (cb) => {
+      cb({
+        status: { isFinalized: true },
+        events: [event("system", "ExtrinsicSuccess")],
+      });
+      return vi.fn();
+    });
+    await expect(
+      finalizedTransaction(tx, signer, 2_147_483_647),
+    ).resolves.toBeDefined();
+    expect(tx.signAndSend).toHaveBeenCalledOnce();
+  });
   it("times out, reports uncertain outcome, and unsubscribes exactly once", async () => {
     vi.useFakeTimers();
     const stop = vi.fn();
@@ -158,5 +181,27 @@ describe("metadata transport", () => {
       toHex: () => (n === 0 ? h : `0x${"34".repeat(32)}`),
     }));
     await expect(chain.snapshot(h)).rejects.toThrow("canonical finalized");
+  });
+
+  it("refuses a constructor timeout the timer cannot honour, accepts the cap", () => {
+    const api: any = {
+      tx: {
+        hasStation: {
+          openEscrow: vi.fn(),
+          satisfyEscrow: vi.fn(),
+          refundEscrow: vi.fn(),
+        },
+      },
+      query: {
+        hasStation: { escrows: vi.fn() },
+        aleph: { lastFinalized: vi.fn() },
+      },
+    };
+    expect(() => new PolkadotFlopChain(api, undefined, 2 ** 31)).toThrow(
+      "flop: invalid transaction timeout",
+    );
+    expect(
+      () => new PolkadotFlopChain(api, undefined, 2_147_483_647),
+    ).not.toThrow();
   });
 });
