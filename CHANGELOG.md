@@ -8,6 +8,12 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `encodePaperRecord` now refuses a record its decoder would reject, instead of
+  emitting undecodable bytes. A lock whose statement did not fit its lock kind
+  previously wrote a record no reader could parse back while still occupying
+  the contract's slot, and a claim with an uppercase hex secret succeeded into
+  a record `read()` returned `null` for. Both now fail closed with the stored
+  record unchanged.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
