@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `examples/live-deal.mjs` now tolerates a trailing slash in `TECHNOCORE_URL`.
+  Every request URL is built as `${BASE}/r/...` or `${BASE}/kv/...`, so
+  `http://localhost:8080/` produced `//r/...` paths and the run failed against
+  a healthy venue; the base is now trimmed and stripped of trailing slashes
+  once at startup, and an empty value falls back to the default venue.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

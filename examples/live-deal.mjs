@@ -31,7 +31,13 @@ import {
 import { canonicalMessage, nextNonce, signerFromSeed, sweep } from "../mcp/dist/signing.js";
 
 const DEFAULT_VENUE = "https://technocore.chat";
-const BASE = process.env.TECHNOCORE_URL ?? DEFAULT_VENUE;
+// Every URL below is `${BASE}/r/...` or `${BASE}/kv/...`, so a trailing slash
+// on TECHNOCORE_URL — the spelling a copied browser URL usually has — would
+// double into `//r/...`. Normalize once here: trim, fall back to the default
+// venue on an empty value (as the MCP client does), strip trailing slashes.
+// A normalized `https://technocore.chat/` then also equals DEFAULT_VENUE, so
+// the shared-venue warning below still fires for it.
+const BASE = (process.env.TECHNOCORE_URL?.trim() || DEFAULT_VENUE).replace(/\/+$/, "");
 
 const log = (step, detail) => console.log(`${String(step).padEnd(3)} ${detail}`);
 
