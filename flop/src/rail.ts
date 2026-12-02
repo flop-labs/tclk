@@ -337,8 +337,14 @@ export class FlopRail implements SettlementRail {
     } catch (error) {
       throw new FlopSubmissionError(pendingRef, error);
     }
+    // The open may have finalized an escrow even though its id is unusable:
+    // keep the pending reference, as the open-threw path does, so the caller
+    // can complete it from the finalized event instead of losing the escrow.
     if (!HEX32.test(ref.escrow))
-      throw new Error("flop: chain returned an invalid escrow id");
+      throw new FlopSubmissionError(
+        pendingRef,
+        new Error("flop: chain returned an invalid escrow id"),
+      );
     const encoded = encodeRef(ref);
     if (!(await this.verifyLock(terms, encoded)))
       throw new FlopLockError(encoded);

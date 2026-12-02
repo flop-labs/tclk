@@ -356,6 +356,35 @@ describe("wallet recovery and duplicate submissions", () => {
     expect(chain.refunds).toBe(1);
     await expect(rail.lock(terms())).rejects.toThrow("already submitted");
   });
+  it("keeps the pending reference when the chain returns an invalid escrow id", async () => {
+    const { FlopSubmissionError, recoverFlopReference } = await import(
+      "../src/rail.js"
+    );
+    for (const returned of ["not-an-id", undefined]) {
+      const chain = new Chain();
+      let pending = "";
+      const open = chain.open.bind(chain);
+      chain.open = async (request) => {
+        await open(request); // the escrow may exist on chain
+        return returned as string;
+      };
+      const rail = new FlopRail(
+        chain,
+        {},
+        () => chain.head.timestampMs,
+        async (ref) => {
+          pending = ref;
+        },
+      );
+      const error = await rail.lock(terms()).catch((e) => e);
+      expect(error).toBeInstanceOf(FlopSubmissionError);
+      expect(error.pendingRef).toBe(pending);
+      // The retained reference completes against the real escrow id.
+      const ref = recoverFlopReference(error.pendingRef, chain.held!.id);
+      expect(await rail.verifyLock(terms(), ref)).toBe(true);
+      await expect(rail.lock(terms())).rejects.toThrow("already submitted");
+    }
+  });
   it("does not send when the journal fails, and allows a safe retry", async () => {
     const chain = new Chain();
     let fail = true;

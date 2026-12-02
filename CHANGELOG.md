@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-flop`: when `chain.open` resolves with an invalid escrow id,
+  `FlopRail.lock` now rejects with `FlopSubmissionError` carrying the pending
+  reference, like the open-threw path, instead of a plain error that discarded
+  it. The escrow may already exist on chain, and the retained reference is how
+  the caller completes it from the finalized open event.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
