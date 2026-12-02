@@ -513,6 +513,9 @@ describe("pending reference validation", () => {
     );
     for (const id of ["", "0x12", "not-a-hash"])
       expect(() => recoverFlopReference(pending, id)).toThrow("escrow id");
+    // The zero hash is the pending marker itself, not a completed escrow id:
+    // accepting it would report recovery while returning a pending reference.
+    expect(() => recoverFlopReference(pending, h(0))).toThrow("escrow id");
   });
 
   it("never submits a claim against a zero-escrow pending reference", async () => {
