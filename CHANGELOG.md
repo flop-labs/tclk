@@ -11,6 +11,12 @@ All notable changes to this project are documented here. Format follows
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
+- The hosted Worker now enforces its 1 MiB request-body cap while reading, in bytes,
+  cancelling the stream as soon as the cap is crossed. Previously a body without a
+  declared `content-length` (a chunked body) was read into memory in full and only
+  then measured — in UTF-16 code units — so the cost the cap exists to prevent was
+  paid before the rejection, and the effective cap moved with the caller's alphabet.
+  An oversized body now costs the cap's worth of reading and still answers 413.
 - `tclk_post_frame` now accepts exact decimal-string nonces in addition to safe integer
   numbers, so signed Technocore nonces above JavaScript's safe-integer range are preserved
   without precision loss. Unsafe numeric nonces (> 2^53 - 1) are rejected at the MCP schema
