@@ -202,7 +202,7 @@ export const TOOLS: readonly ManifestTool[] = [
   },
   {
     "name": "tclk_adaptor_verify",
-    "description": "Verify a pre-signature (pass `presig` and `statement`) or a completed signature (pass `signature`). Public inputs only.",
+    "description": "Verify a pre-signature (pass `presig` and `statement`) or a completed signature (pass `signature` alone — a `statement` beside it is refused, not ignored). Public inputs only.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -215,7 +215,8 @@ export const TOOLS: readonly ManifestTool[] = [
           "description": "0x-hex message."
         },
         "statement": {
-          "type": "string"
+          "type": "string",
+          "description": "Point statement T; presig path only."
         },
         "presig": {
           "type": "object",

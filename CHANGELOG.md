@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `tclk_adaptor_verify` now refuses a `statement` passed beside a completed
+  `signature` instead of silently ignoring it. A signature is verified against the
+  key and message alone, so the dropped statement could be misread as checked; the
+  statement belongs with `presig`, and the tool description now says so.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
