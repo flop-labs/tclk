@@ -63,7 +63,18 @@ const CONTRACT_ID = /^0x[0-9a-f]{64}$/;
  */
 export function encodePaperRecord(record: PaperRecord): string {
   const head = `${PAPER_RECORD_PREFIX} ${record.status} ${record.lock} ${record.statement} ${record.refundAfterMs}`;
-  return record.secret === undefined ? head : `${head} ${record.secret}`;
+  const line = record.secret === undefined ? head : `${head} ${record.secret}`;
+  // The encoder must never emit bytes its own decoder rejects: a record written
+  // anyway would read back as absent while still occupying the contract's slot,
+  // and a claim stored in a non-canonical spelling would strand the claimed
+  // state unreadable. Round-tripping through the decoder keeps the two in
+  // lockstep by construction — every rule the decoder enforces (status and
+  // lock enums, statement fit, a positive safe-integer deadline, the secret's
+  // lowercase form and its claimed-only pairing) is a rule the encoder refuses.
+  if (decodePaperRecord(line) === null) {
+    throw new Error("tclk: refusing to encode a paper record its decoder would reject");
+  }
+  return line;
 }
 
 /**

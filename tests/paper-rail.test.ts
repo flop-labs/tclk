@@ -112,6 +112,40 @@ describe("paper rail — the predicates a real rail must enforce", () => {
     await expect(rail.lock(terms().terms)).rejects.toThrow(/already-open refund window/);
   });
 
+  it("a lock the record cannot represent writes nothing and leaves the slot free", async () => {
+    const { rail, notes } = railAt();
+    const deal = terms();
+    const { ns, key } = paperNote(deal.terms.contract);
+
+    // A statement that does not fit the lock kind would encode to a line no
+    // reader can parse back. Writing it anyway would occupy the slot with an
+    // unreadable record and block the honest lock behind it.
+    const malformed: LockTerms = { ...deal.terms, statement: "0x" + "ab".repeat(33) };
+    await expect(rail.lock(malformed)).rejects.toThrow(/refusing to encode/);
+    expect(notes.raw(ns, key)).toBeUndefined();
+
+    const ref = await rail.lock(deal.terms);
+    expect(await rail.verifyLock(deal.terms, ref)).toBe(true);
+  });
+
+  it("an uppercase secret claim cannot strand the record unreadable", async () => {
+    const { rail } = railAt();
+    const deal = terms();
+    const ref = await rail.lock(deal.terms);
+
+    // verifySecret accepts uppercase hex, but the record encoding is canonical
+    // lowercase. The claim must not "succeed" into a record read() returns
+    // null for: either it is refused with the record still locked, or (once a
+    // normalizing claim path lands) stored lowercase. Stranding is the bug.
+    const upperSecret = deal.secret.toUpperCase().replace("0X", "0x");
+    await expect(rail.claim(ref, upperSecret)).rejects.toThrow(/refusing to encode/);
+    expect((await rail.read(ref))?.status).toBe("locked");
+    expect(await rail.verifyLock(deal.terms, ref)).toBe(true);
+
+    await rail.claim(ref, deal.secret);
+    expect((await rail.read(ref))?.status).toBe("claimed");
+  });
+
   it("carries the point-lock path too — the witness opens it", async () => {
     const { rail } = railAt();
     const deal = terms("point");
@@ -182,6 +216,34 @@ describe("paper rail — reads are anonymous input", () => {
       },
     ] as const) {
       expect(decodePaperRecord(encodePaperRecord(record))).toEqual(record);
+    }
+  });
+
+  it("refuses to encode a record its decoder would reject", () => {
+    const statement = "0x" + "ab".repeat(32);
+    const valid = { status: "locked", lock: "hash", statement, refundAfterMs: REFUND_AFTER } as const;
+    expect(decodePaperRecord(encodePaperRecord(valid))).toEqual(valid);
+
+    // One broken dimension at a time: the encoder must refuse every record the
+    // decoder would read back as null, instead of emitting undecodable bytes.
+    for (const broken of [
+      { ...valid, status: "exploded" },
+      { ...valid, lock: "sha256" },
+      { ...valid, statement: "0x" + "ab".repeat(33) },
+      { ...valid, statement: "0xnothex" },
+      { ...valid, refundAfterMs: 0 },
+      { ...valid, refundAfterMs: -1 },
+      { ...valid, refundAfterMs: 1.5 },
+      { ...valid, refundAfterMs: Number.NaN },
+      { ...valid, refundAfterMs: 2 ** 53 },
+      { ...valid, secret: "0x" + "cd".repeat(32) },
+      { ...valid, status: "claimed" },
+      { ...valid, status: "claimed", secret: "0x" + "CD".repeat(32) },
+    ]) {
+      expect(
+        () => encodePaperRecord(broken as Parameters<typeof encodePaperRecord>[0]),
+        JSON.stringify(broken),
+      ).toThrow(/refusing to encode/);
     }
   });
 
