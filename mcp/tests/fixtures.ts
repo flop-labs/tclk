@@ -20,7 +20,11 @@ export const PAYEE_DID = signerFromSeed(hexToBytes(PAYEE_SEED)).did;
 /** A 32-byte secp256k1 scalar, valid for `TCLK_PAYMENT_KEY`. */
 export const PAYMENT_KEY = "1111111111111111111111111111111111111111111111111111111111111111";
 
-export const NOW = 1_735_000_000_000;
+// Anchored at import time rather than a fixed epoch: `tclk_accept_offer` now refuses
+// an offer whose deadlines have passed, so a fixed past clock would make every accept
+// in this suite an expired one. Transcript tests fold at `NOW`-relative timestamps,
+// so the whole suite stays internally consistent whatever the wall clock says.
+export const NOW = Date.now();
 
 /** A hash-lock offer whose windows are all open at `NOW`. */
 export const HASH_OFFER = {

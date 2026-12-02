@@ -68,6 +68,32 @@ describe("offer and accept", () => {
     );
   });
 
+  it("refuses to mint a secret for an offer that has already expired", () => {
+    const now = Date.now();
+    const offer = h.tclk_make_offer({
+      ...HASH_OFFER,
+      claimByMs: now + 3_600_000,
+      refundAfterMs: now + 7_200_000,
+      expiresMs: now - 1_000,
+    });
+    // The machine rejects an accept at/after expiresMs, so the minted secret could
+    // never open anything — the builder must refuse before minting, not after.
+    expect(() => h.tclk_accept_offer({ offer: offer.line, from: PAYEE_DID })).toThrow(/expired/);
+  });
+
+  it("refuses to mint a secret once the refund window is already open", () => {
+    const now = Date.now();
+    const offer = h.tclk_make_offer({
+      ...HASH_OFFER,
+      claimByMs: now - 2_000,
+      refundAfterMs: now - 1_000,
+      expiresMs: now + 600_000,
+    });
+    // Pre-expiry, so an accept would fold — but no lock can ever follow it, because
+    // the machine refuses a lock once the refund window is open.
+    expect(() => h.tclk_accept_offer({ offer: offer.line, from: PAYEE_DID })).toThrow(/refund window/);
+  });
+
   it("refuses to accept a line that is not an offer", () => {
     const cancel = h.tclk_make_cancel({ from: PAYER_DID, contract: `0x${"ab".repeat(32)}` });
     expect(() => h.tclk_accept_offer({ offer: cancel.line, from: PAYEE_DID })).toThrow(
