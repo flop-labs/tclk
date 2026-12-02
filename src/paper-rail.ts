@@ -78,6 +78,11 @@ export function decodePaperRecord(value: string): PaperRecord | null {
   if (status !== "locked" && status !== "claimed" && status !== "refunded") return null;
   if (lock !== "hash" && lock !== "point") return null;
   if (!isValidStatement(lock, statement)) return null;
+  // Canonical decimal only, checked before conversion: Number() would also take
+  // "1e3", "0x10", "+123", "0123" and "123.0", giving one value several spellings
+  // in a line that advance() compare-and-swaps byte for byte. The encoder emits
+  // exactly this form, so no honestly written record is refused.
+  if (!/^[1-9][0-9]*$/.test(refundAfter)) return null;
   const refundAfterMs = Number(refundAfter);
   if (!Number.isSafeInteger(refundAfterMs) || refundAfterMs <= 0) return null;
   if (secret !== undefined && !/^0x[0-9a-f]{64}$/.test(secret)) return null;
