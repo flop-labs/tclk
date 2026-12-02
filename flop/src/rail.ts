@@ -230,7 +230,13 @@ export function recoverFlopReference(
   escrowId: string,
 ): string {
   const ref = parseRef(pendingRef);
-  if (ref.escrow !== `0x${"0".repeat(64)}` || !HEX32.test(escrowId))
+  // The zero hash is the pending marker itself: completing a reference with it
+  // would report recovery while handing back a still-pending reference.
+  if (
+    ref.escrow !== `0x${"0".repeat(64)}` ||
+    !HEX32.test(escrowId) ||
+    escrowId === `0x${"0".repeat(64)}`
+  )
     throw new Error("flop: malformed pending reference or escrow id");
   return encodeRef({ ...ref, escrow: escrowId });
 }
