@@ -156,6 +156,39 @@ describe("paper rail — reads are anonymous input", () => {
     }
   });
 
+  it("refuses a refundAfterMs token that is not the canonical decimal spelling", async () => {
+    const { rail, notes } = railAt();
+    const deal = terms();
+    const { ns, key } = paperNote(deal.terms.contract);
+    const statement = deal.terms.statement;
+
+    // Every variant denotes the same number; rejection must concern its spelling.
+    // encodePaperRecord only ever emits the canonical decimal form, so a variant
+    // line is one no honest writer produced — and the record line is a CAS byte
+    // contract, where one value must have exactly one spelling.
+    for (const raw of [
+      `${REFUND_AFTER}.0`,
+      `${REFUND_AFTER}e0`,
+      `0${REFUND_AFTER}`,
+      `+${REFUND_AFTER}`,
+      "0x10",
+      "0b101",
+      "1e3",
+    ]) {
+      expect(Number(raw), raw).toBeGreaterThan(0);
+      const line = `${PAPER_RECORD_PREFIX} locked hash ${statement} ${raw}`;
+      expect(decodePaperRecord(line), line).toBeNull();
+      await notes.set(ns, key, line);
+      expect(await rail.read(deal.terms.contract)).toBeNull();
+    }
+
+    // The canonical spelling still parses, including the smallest valid value.
+    expect(decodePaperRecord(`${PAPER_RECORD_PREFIX} locked hash ${statement} ${REFUND_AFTER}`))
+      .toEqual({ status: "locked", lock: "hash", statement, refundAfterMs: REFUND_AFTER });
+    expect(decodePaperRecord(`${PAPER_RECORD_PREFIX} locked hash ${statement} 1`))
+      .toEqual({ status: "locked", lock: "hash", statement, refundAfterMs: 1 });
+  });
+
   it("rejects statements that do not fit their declared lock kind", () => {
     for (const malformed of [
       `tclkpaper1 locked hash 0x${"ab".repeat(33)} ${REFUND_AFTER}`,

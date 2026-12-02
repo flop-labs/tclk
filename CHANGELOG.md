@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `decodePaperRecord` now refuses a `refundAfterMs` token that is not the
+  canonical decimal spelling (`1e3`, `0x10`, `+123`, `0123`, `123.0` previously
+  parsed through `Number()`). The record line is compare-and-swapped byte for
+  byte, so one value must have exactly one spelling; the encoder only ever
+  emits the canonical form, so no honestly written record is refused.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
