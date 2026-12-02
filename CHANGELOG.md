@@ -8,6 +8,13 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-flop`: a transaction timeout above 2,147,483,647 ms is now
+  refused with `flop: invalid transaction timeout`, at `PolkadotFlopChain`
+  construction and at `finalizedTransaction` entry. Node clamps a longer
+  `setTimeout` delay to 1 ms, so such a timeout previously passed validation
+  and then reported finality failure almost immediately, sending callers down
+  the manual txHash-inspection path for transactions that would have
+  finalized.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
