@@ -154,9 +154,19 @@ function object(value: unknown, where: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function requireRoomName(room: string): string {
+  // The typeof arm matters: ROOM_NAME.test coerces, so 123 would test "123"
+  // and null would test "null" — both inside the grammar, neither a room the
+  // caller named. verifyTranscriptRecord already checks typeof the same way.
+  if (typeof room !== "string" || !ROOM_NAME.test(room)) {
+    throw new Error(`tclk: invalid transcript room ${JSON.stringify(room)}`);
+  }
+  return room;
+}
+
 /** Normalize one `?format=json` or `/export` message without discarding its exact line. */
 export function transcriptRecord(room: string, value: unknown): TranscriptRecord {
-  if (!ROOM_NAME.test(room)) throw new Error(`tclk: invalid transcript room ${JSON.stringify(room)}`);
+  requireRoomName(room);
   const message = object(value, "transcript message");
   if (!Number.isSafeInteger(message.seq) || (message.seq as number) < 0) {
     throw new Error("tclk: transcript message seq must be a non-negative safe integer");
@@ -201,6 +211,10 @@ export function transcriptRecord(room: string, value: unknown): TranscriptRecord
 
 /** Parse a byte-exact technocore `/export` JSONL response. One malformed row fails all. */
 export function parseTranscriptExport(room: string, jsonl: string): TranscriptRecord[] {
+  // Validate the room before looking at any row: with no rows, transcriptRecord
+  // never runs, and an invalid room would otherwise parse as a clean empty
+  // export, hiding the caller's bug behind an empty result.
+  requireRoomName(room);
   const records: TranscriptRecord[] = [];
   jsonl.split("\n").forEach((line, index) => {
     if (line.trim() === "") return;
