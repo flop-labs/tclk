@@ -70,7 +70,13 @@ pnpm add @flop-labs/tclk
 ```ts
 import {
   makeOffer, makeAccept, generateHashLock, openContract, applyFrame,
+  encodeFrame, decodeFrame,
 } from "@flop-labs/tclk";
+
+// Each side's transport identity. Substitute your own did:keys — these two
+// are throwaway examples so the snippet runs as written.
+const payerDid = "did:key:z6MksVtJsN4kMfgi9TAzSu3DAgds8B1z5Mm4uaK8pHz5zvGD";
+const payeeDid = "did:key:z6MkodfMJTrXNYmQuPhnGSMZeVh9fGL76y1LCwmbMZ9zbWFo";
 
 const now = Date.now();
 
@@ -87,13 +93,30 @@ const offer = makeOffer({
 const { preimage, hash } = generateHashLock();
 const accept = makeAccept(offer, { from: payeeDid, statement: hash });
 
-// Both sides fold the same transcript into the same state.
+// Both sides fold the same transcript into the same state. applyFrame is
+// fail-closed, so check `ok` before trusting the state it returns.
 let state = openContract(offer);
 state = applyFrame(state, accept, Date.now()).state;              // → accepted
-// ...payer escrows the funds on the named rail under `hash`...
-state = applyFrame(state, lockFrame, Date.now()).state;           // → locked
-// ...payee reveals `preimage` to claim (or payer refunds after refundAfterMs)...
-state = applyFrame(state, revealFrame, Date.now()).state;         // → claimed
+
+// Payer escrows the funds on the named rail under `hash`, then announces it.
+// Frames without a builder are built as objects and round-tripped through
+// encode/decode, which validates them exactly as a room line would be.
+const lockFrame = decodeFrame(encodeFrame({
+  type: "lock", from: payerDid, contract: accept.contract,
+  rail: "flop-htlc", ref: "escrow-1",
+}));
+const locked = applyFrame(state, lockFrame, Date.now());
+if (!locked.ok) throw new Error(locked.reason);
+state = locked.state;                                             // → locked
+
+// Payee publishes the preimage to claim; the rail pays out against it.
+const revealFrame = decodeFrame(encodeFrame({
+  type: "reveal", from: payeeDid, contract: accept.contract,
+  ref: "escrow-1", secret: preimage,
+}));
+const claimed = applyFrame(state, revealFrame, Date.now());
+if (!claimed.ok) throw new Error(claimed.reason);
+state = claimed.state;                                            // → claimed
 ```
 
 `applyFrame` is pure and fail-closed: it returns `{ state, ok, reason }`, and a frame that
