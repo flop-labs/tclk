@@ -471,6 +471,34 @@ describe("tclk MemoryRail (reference rail predicates)", () => {
   it("lockTerms refuses a contract that is not accepted yet", () => {
     expect(() => lockTerms(openContract(baseOffer()))).toThrow(/not accepted/);
   });
+
+  it("lock refuses terms that do not describe a fundable lock", async () => {
+    const { rail, terms } = railFixture();
+    const bad: Array<[string, unknown]> = [
+      ["statement does not fit the lock kind", { ...terms, statement: "0x" + "ab".repeat(33) }],
+      ["unknown lock kind", { ...terms, lock: "banana" }],
+      ["claim window does not close before refund", { ...terms, claimByMs: REFUND_AFTER }],
+      ["NaN refund deadline", { ...terms, refundAfterMs: Number.NaN }],
+      ["infinite claim deadline", { ...terms, claimByMs: Number.POSITIVE_INFINITY }],
+      ["zero amount", { ...terms, amount: "0" }],
+      ["fractional amount", { ...terms, amount: "1.5" }],
+      ["malformed contract", { ...terms, contract: "garbage" }],
+      ["malformed asset", { ...terms, asset: "has space" }],
+      ["payer equals payee", { ...terms, payee: terms.payer }],
+      ["malformed payer", { ...terms, payer: "did:web:evil" }],
+      ["extra field", { ...terms, extra: "x" }],
+    ];
+    for (const [name, candidate] of bad) {
+      await expect(rail.lock(candidate as never), name).rejects.toThrow(/tclk:/);
+    }
+
+    // None of the refused locks consumed the contract slot, and the NaN
+    // deadline in particular must not manufacture an instantly-refundable
+    // lock: every NaN comparison is false, so an unvalidated refund guard
+    // would let the payer refund the moment the lock exists.
+    expect(await rail.lock(terms)).toBe(terms.contract);
+    await expect(rail.refund(terms.contract)).rejects.toThrow(/before refundAfterMs/);
+  });
 });
 
 describe("tclk venue binding", () => {

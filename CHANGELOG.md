@@ -8,6 +8,16 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `MemoryRail.lock` now validates the lock terms before it escrows anything:
+  exactly the nine `LockTerms` fields, a statement that fits the lock kind, a
+  positive decimal amount, well-formed contract/asset/party identifiers,
+  distinct payer and payee, and safe-integer deadlines with `claimByMs`
+  strictly before `refundAfterMs`. It previously checked only for a
+  duplicate and an open refund window, so hand-built terms could create a
+  lock no secret could ever claim — or, with a NaN `refundAfterMs`, a lock
+  the payer could refund immediately, since every NaN comparison is false.
+  The reference rail is the executable spec of what a real rail must
+  enforce, and `FlopRail` already validated the same shapes.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
