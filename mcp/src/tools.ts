@@ -477,7 +477,9 @@ export function createHandlers(options: HandlerOptions = {}) {
       if (signer === null) notes.push("no signing key: set TECHNOCORE_SIGNING_KEY to post signed frames");
       if (paymentKey === null) notes.push("no payment key: set TCLK_PAYMENT_KEY to make adaptor pre-signatures");
       return {
-        technocoreUrl,
+        // The normalized base the client actually sends requests to — not the raw
+        // env spelling, whose trailing slashes the client strips.
+        technocoreUrl: client.baseUrl,
         // Public identities only. The seeds behind them are never returned.
         did: signer?.did ?? null,
         paymentPublicKey: paymentPublicKey(),

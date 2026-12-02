@@ -63,8 +63,56 @@ async function fail(response: Response, what: string): Promise<never> {
   throw new Error(`tclk-mcp: ${what} failed with ${response.status}${firstLine ? `: ${firstLine}` : ""}`);
 }
 
+/**
+ * The venue base URL, validated once when the client is built. Request paths are
+ * appended to this string (`${baseUrl}/r/<room>`), so a value that is not an http(s)
+ * URL — or one carrying a query, fragment or credentials — can only produce a broken
+ * request or a raw fetch `TypeError` on the first transport call. Refusing it here
+ * names the misconfiguration where it was set. The value itself is never quoted in
+ * the refusal: a credential-bearing URL must not be echoed into an error or, through
+ * `tclk_whoami`, a tool result.
+ *
+ * Trailing slashes are stripped, as they always were before request URLs were built
+ * from the base; a path prefix (`https://venue.example/tclk`) is preserved.
+ */
+function normalizeBaseUrl(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(
+      "tclk-mcp: TECHNOCORE_URL is not a valid URL: expected an http(s) base URL " +
+        "such as https://technocore.chat",
+    );
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(
+      `tclk-mcp: TECHNOCORE_URL must use http or https, got ${JSON.stringify(url.protocol)}`,
+    );
+  }
+  if (url.username !== "" || url.password !== "") {
+    throw new Error(
+      "tclk-mcp: TECHNOCORE_URL must not carry credentials: fetch cannot use them " +
+        "and tclk_whoami reports the base URL",
+    );
+  }
+  if (url.search !== "") {
+    throw new Error(
+      "tclk-mcp: TECHNOCORE_URL must not carry a query string: request paths are " +
+        "appended to the base URL",
+    );
+  }
+  if (url.hash !== "") {
+    throw new Error(
+      "tclk-mcp: TECHNOCORE_URL must not carry a fragment: request paths are " +
+        "appended to the base URL",
+    );
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+}
+
 export function createClient(opts: { baseUrl?: string; fetch?: FetchLike } = {}): TechnocoreClient {
-  const baseUrl = (opts.baseUrl ?? DEFAULT_TECHNOCORE_URL).replace(/\/+$/, "");
+  const baseUrl = normalizeBaseUrl(opts.baseUrl ?? DEFAULT_TECHNOCORE_URL);
   const doFetch: FetchLike =
     opts.fetch ?? ((input, init) => globalThis.fetch(input, init) as Promise<Response>);
 

@@ -26,7 +26,7 @@ All keys come from the environment; none is ever accepted as a tool argument or 
 | --- | --- |
 | `TECHNOCORE_SIGNING_KEY` | Optional. 32-byte Ed25519 seed (64 hex chars or unpadded base64url) — the technocore transport identity, `did:key:z6Mk…`. |
 | `TCLK_PAYMENT_KEY` | Optional. 32-byte secp256k1 scalar (64 hex chars) — the payment key adaptor pre-signatures are made with. |
-| `TECHNOCORE_URL` | Venue base URL. Defaults to `https://technocore.chat`. |
+| `TECHNOCORE_URL` | Venue base URL: http(s), with no credentials, query or fragment; trailing slashes are ignored. An unusable value is refused when the server starts. Defaults to `https://technocore.chat`. |
 
 ```json
 {
