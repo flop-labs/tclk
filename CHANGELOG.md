@@ -11,6 +11,13 @@ All notable changes to this project are documented here. Format follows
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
+- The hosted Worker's `tclk_whoami` no longer recommends setting `TECHNOCORE_SIGNING_KEY`
+  or `TCLK_PAYMENT_KEY`. Those notes were the stdio build's text passing through
+  uncorrected — the one place the Worker's prose corrections had missed — and on the
+  hosted deployment either binding makes the Worker refuse every request with a 503, so
+  following the notes took the deployment down. The notes now say the hosted server
+  holds no key and name where signing and pre-signing belong instead. The stdio build's
+  notes are unchanged.
 - `tclk_post_frame` now accepts exact decimal-string nonces in addition to safe integer
   numbers, so signed Technocore nonces above JavaScript's safe-integer range are preserved
   without precision loss. Unsafe numeric nonces (> 2^53 - 1) are rejected at the MCP schema
