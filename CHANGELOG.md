@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- The state machine now refuses a lock frame carrying a `presig` on a hash
+  lock, leaving the state unchanged. A pre-signature is an adaptor
+  pre-signature under a point statement and can never verify under a hash
+  statement; accepting it stored a `state.presig` asserting an adaptor
+  relationship that does not exist. Point locks keep their PTLC path.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
