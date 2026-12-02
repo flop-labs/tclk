@@ -532,6 +532,19 @@ describe("tclk venue binding", () => {
     expect(parseStateNoteValue(`locked ${"x".repeat(257)}`)).toBeNull();
     expect(() => stateNoteValue("locked", "has space")).toThrow(/printable ASCII/);
   });
+
+  it("note-value parsers answer null, not throw, for a non-string value", () => {
+    // Both parsers document "null on anything malformed" for world-writable
+    // input, but a runtime non-string (a JS consumer, a custom store) reached
+    // .split and leaked a TypeError into the polling loop instead.
+    for (const bad of [null, undefined, 123, true, {}, []]) {
+      expect(parseStateNoteValue(bad as never), String(bad)).toBeNull();
+      expect(parseCapabilityToken(bad as never), String(bad)).toBeNull();
+    }
+    // String junk keeps its existing answers.
+    expect(parseStateNoteValue("locked escrow-42")).toEqual({ status: "locked", railRef: "escrow-42" });
+    expect(parseCapabilityToken("tclk1:flop-htlc")).toEqual(["flop-htlc"]);
+  });
 });
 
 describe("tclk interop mappings", () => {
