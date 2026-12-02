@@ -15,7 +15,7 @@ import { TOOLS } from "../src/tool-manifest.generated.js";
 import type { FetchLike } from "../../src/technocore.js";
 
 const ENV: Env = { TECHNOCORE_URL: "https://technocore.chat" };
-const ROOM = "mb-p-tclk-deadbeefdeadbeef";
+const ROOM = "tclk-offers";
 const payer = signerFromSeed(hexToBytes(PAYER_SEED));
 const payee = signerFromSeed(hexToBytes(PAYEE_SEED));
 
@@ -296,6 +296,20 @@ describe("no custody", () => {
     );
     expect(tooLongRes.body.error).toBeDefined();
     expect(tooLongRes.body.error.code).toBe(-32602);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("tclk_post_frame refuses an offer addressed to a deal room (SPEC §2 binding)", async () => {
+    const { calls, fetchLike } = fakeFetch([]);
+    const line = (await callTool("tclk_make_offer", HASH_OFFER)).value.line;
+
+    const posted = await callTool(
+      "tclk_post_frame",
+      { room: "mb-p-tclk-deadbeefdeadbeef", line },
+      fetchLike,
+    );
+    expect(posted.isError).toBe(true);
+    expect(posted.text).toContain("tclk-offers");
     expect(calls).toHaveLength(0);
   });
 

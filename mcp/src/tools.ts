@@ -13,6 +13,7 @@
 // pre-signatures). Neither is echoed by any tool, `tclk_whoami` included.
 
 import {
+  OFFER_ROOM,
   decodeFrame,
   dealRoom,
   encodeFrame,
@@ -368,7 +369,33 @@ export function createHandlers(options: HandlerOptions = {}) {
     async tclk_post_frame(input: PostFrameInput) {
       // A frame that does not decode must never reach the room: rooms are the shared
       // transcript, and a malformed line there is a permanent record no one can fold.
-      decodeFrame(input.line);
+      const frame = decodeFrame(input.line);
+      // SPEC §2 binds frames to rooms, and a fold enforces it: offer/accept records
+      // belong to `tclk-offers`, post-accept records to the contract's derived deal
+      // room. Enforce the same binding here, before any signature is made or asked
+      // for — a frame posted into the wrong room is a permanent record no fold can
+      // advance, and tier 3 would otherwise spend a signer's signature on it. The
+      // one deliberate exception is a post-accept frame on `tclk-offers` itself:
+      // the offer-room fallback reads post-accept frames from the board when the
+      // derived room holds none, so refusing that here would break the fallback
+      // the fold is being taught to accept.
+      if (frame.type === "offer" || frame.type === "accept") {
+        if (input.room !== OFFER_ROOM) {
+          fail(
+            `${frame.type} must be posted in ${OFFER_ROOM}, not ${input.room}: ` +
+              `a fold cannot advance it from any other room`,
+          );
+        }
+      } else {
+        const expected = dealRoom(frame.contract);
+        if (input.room !== expected && input.room !== OFFER_ROOM) {
+          fail(
+            `${frame.type} for contract ${frame.contract} must be posted in its deal room ` +
+              `${expected} (or ${OFFER_ROOM} as the offer-room fallback), not ${input.room}: ` +
+              `a fold cannot advance it from any other room`,
+          );
+        }
+      }
       const text = sweep(input.line);
       if (text !== input.line) fail("frame line does not survive the single-line sweep");
 

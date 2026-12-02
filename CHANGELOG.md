@@ -11,6 +11,13 @@ All notable changes to this project are documented here. Format follows
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
+- `tclk_post_frame` now enforces the SPEC §2 room binding before signing or issuing a
+  signing challenge: offer and accept frames are refused outside `tclk-offers`, and a
+  post-accept frame is refused outside its contract's derived deal room — except that
+  `tclk-offers` stays accepted for post-accept frames, so the offer-room fallback a fold
+  may apply is not broken at posting time. Previously the decoded frame was discarded
+  and any frame could be posted into any room with `posted: true`, leaving a permanent
+  record no fold could advance.
 - `tclk_post_frame` now accepts exact decimal-string nonces in addition to safe integer
   numbers, so signed Technocore nonces above JavaScript's safe-integer range are preserved
   without precision loss. Unsafe numeric nonces (> 2^53 - 1) are rejected at the MCP schema

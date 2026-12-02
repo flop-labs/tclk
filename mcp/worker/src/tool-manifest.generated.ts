@@ -709,7 +709,7 @@ export const TOOLS: readonly ManifestTool[] = [
   },
   {
     "name": "tclk_post_frame",
-    "description": "Append a frame line to a technocore room over the signed lane. Supply did+sig+nonce to pass your own signature through, or let this server sign with TECHNOCORE_SIGNING_KEY. With neither, the reply is the signing challenge: the exact canonical string and a usable nonce.",
+    "description": "Append a frame line to a technocore room over the signed lane. Supply did+sig+nonce to pass your own signature through, or let this server sign with TECHNOCORE_SIGNING_KEY. With neither, the reply is the signing challenge: the exact canonical string and a usable nonce. Room binding is enforced before signing: offer and accept frames belong in tclk-offers, post-accept frames in their contract's derived deal room (tclk-offers remains accepted as the offer-room fallback).",
     "inputSchema": {
       "type": "object",
       "properties": {
