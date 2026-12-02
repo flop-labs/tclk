@@ -8,6 +8,12 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `scripts/generate-frame-fields.mjs` now validates the schema's shape before
+  generating: a missing `$defs` entry, a `required` field `properties` does not
+  declare, a duplicated `oneOf` frame, or missing rail-registry metadata stops it
+  with the defect named, instead of a cryptic `TypeError` or a silently broken
+  generated file (`= undefined as const`) that reported success. `--check` against a
+  missing generated file now says so instead of printing a stack trace.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
