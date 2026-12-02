@@ -8,6 +8,13 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- The MCP server now validates `TECHNOCORE_URL` when its technocore client is built:
+  a scheme-less or non-http(s) value, or one carrying credentials, a query string or
+  a fragment, is refused at construction instead of surfacing as a raw fetch error —
+  or a request path glued after a query — on the first transport call. Trailing
+  slashes are stripped as before (a path prefix is preserved), and `tclk_whoami` now
+  reports that same normalized base URL the client sends requests to, rather than the
+  raw environment spelling.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ed25519 } from "@noble/curves/ed25519.js";
 
 import { canonicalMessage, signerFromSeed } from "../src/signing.js";
+import { createClient } from "../src/technocore.js";
 import { createHandlers } from "../src/tools.js";
 import { HASH_OFFER, PAYER_SEED, fakeFetch, hexToBytes } from "./fixtures.js";
 
@@ -326,7 +327,9 @@ describe("tclk_whoami", () => {
 
     expect(result.did).toBe(signer.did);
     expect(result.paymentPublicKey).toMatch(/^0x[0-9a-f]{66}$/);
-    expect(result.technocoreUrl).toBe("https://technocore.chat/");
+    // The client strips the trailing slash before building request URLs, so whoami
+    // reports that same normalized base — not the raw env spelling.
+    expect(result.technocoreUrl).toBe("https://technocore.chat");
     expect(result.notes).toEqual([]);
 
     const serialized = JSON.stringify(result);
@@ -342,5 +345,64 @@ describe("tclk_whoami", () => {
       expect.stringContaining("TECHNOCORE_SIGNING_KEY"),
       expect.stringContaining("TCLK_PAYMENT_KEY"),
     ]);
+  });
+});
+
+describe("TECHNOCORE_URL validation", () => {
+  it("refuses a base URL the client cannot use, at construction", () => {
+    // Each of these used to construct happily and surface later — as a raw fetch
+    // TypeError on the first transport call, or as a request URL with the room path
+    // glued after a query string.
+    for (const bad of [
+      "technocore.chat",
+      "//technocore.chat",
+      "ftp://technocore.chat",
+      "ws://technocore.chat",
+      "https://technocore.chat?venue=1",
+      "https://technocore.chat#lobby",
+      "https://user:pass@technocore.chat",
+      "",
+    ]) {
+      expect(() => createClient({ baseUrl: bad }), bad).toThrow(/TECHNOCORE_URL/);
+      // Through the env the same refusal applies — except an empty value, which the
+      // handlers have always read as "use the default venue".
+      if (bad !== "") {
+        expect(() => createHandlers({ env: { TECHNOCORE_URL: bad } }), bad).toThrow(
+          /TECHNOCORE_URL/,
+        );
+      }
+    }
+  });
+
+  it("does not quote a credential-bearing URL back in the refusal", () => {
+    let message = "";
+    try {
+      createClient({ baseUrl: "https://user:hunter2@technocore.chat" });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toMatch(/TECHNOCORE_URL/);
+    expect(message).not.toContain("hunter2");
+  });
+
+  it("normalizes trailing slashes the way request URLs are built, path prefix included", async () => {
+    expect(createClient({ baseUrl: "https://technocore.chat///" }).baseUrl).toBe(
+      "https://technocore.chat",
+    );
+    expect(createClient({ baseUrl: "http://localhost:8080/" }).baseUrl).toBe(
+      "http://localhost:8080",
+    );
+    expect(createClient().baseUrl).toBe("https://technocore.chat");
+
+    const { calls, fetchLike } = fakeFetch([
+      { body: "", json: { room: "lobby", count: 0, last_seq: 0, messages: [] } },
+    ]);
+    const h = createHandlers({
+      env: { TECHNOCORE_URL: "https://venue.example/tclk/" },
+      fetch: fetchLike,
+    });
+    expect(h.tclk_whoami().technocoreUrl).toBe("https://venue.example/tclk");
+    await h.tclk_read_room({ room: "lobby" });
+    expect(calls[0].url).toBe("https://venue.example/tclk/r/lobby?format=json");
   });
 });
