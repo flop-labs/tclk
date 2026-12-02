@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-flop`: `PolkadotFlopChain.open` now keeps the transaction
+  hash when the finalized `EscrowOpened` event carries no escrow id, rejecting
+  with `FlopTransactionError` like the neighbouring branches instead of a raw
+  `TypeError`. The hash is the recovery handle for finding the escrow id in
+  the finalized event, so losing it stranded the recovery path.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

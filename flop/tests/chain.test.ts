@@ -160,3 +160,71 @@ describe("metadata transport", () => {
     await expect(chain.snapshot(h)).rejects.toThrow("canonical finalized");
   });
 });
+describe("open escrow event decoding", () => {
+  function openChain(openedData: unknown) {
+    const tx = {
+      hash: { toHex: () => h },
+      signAndSend: vi.fn(async (_s: unknown, _o: unknown, cb: any) => {
+        cb({
+          status: { isFinalized: true },
+          txHash: { toHex: () => h },
+          events: [
+            { event: { section: "system", method: "ExtrinsicSuccess" } },
+            {
+              event: {
+                section: "hasStation",
+                method: "EscrowOpened",
+                data: openedData,
+              },
+            },
+          ],
+        });
+        return () => {};
+      }),
+    };
+    const api: any = {
+      tx: {
+        hasStation: {
+          openEscrow: vi.fn(() => tx),
+          satisfyEscrow: vi.fn(),
+          refundEscrow: vi.fn(),
+        },
+      },
+      query: {
+        hasStation: { escrows: vi.fn() },
+        aleph: { lastFinalized: vi.fn() },
+      },
+      registry: { createType: vi.fn() },
+    };
+    const edSigner = {
+      type: "ed25519",
+      publicKey: new Uint8Array(32),
+    } as unknown as KeyringPair;
+    return new PolkadotFlopChain(api, edSigner);
+  }
+  const request = {
+    payee: h,
+    amount: "1000",
+    policy: { combinator: "And" as const, clauses: [{ Hash: h }] },
+    deadlineBlocks: 90,
+  };
+
+  it.each([
+    { label: "empty data", data: [] },
+    { label: "missing data", data: undefined },
+  ])(
+    "keeps the transaction hash when the open event carries no escrow id ($label)",
+    async ({ data }) => {
+      const chain = openChain(data);
+      const error = await chain.open(request).catch((e) => e);
+      expect(error).toBeInstanceOf(FlopTransactionError);
+      expect(error.txHash).toBe(h);
+      expect(error.message).toContain("malformed EscrowOpened id");
+    },
+  );
+
+  it("returns the escrow id from a well-formed open event", async () => {
+    const chain = openChain([{ toString: () => h }]);
+    await expect(chain.open(request)).resolves.toBe(h);
+  });
+});
