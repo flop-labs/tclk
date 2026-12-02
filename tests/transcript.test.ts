@@ -14,6 +14,7 @@ import {
   makeOffer,
   parseTranscriptExport,
   parseRecordJson,
+  transcriptRecord,
   verifyTranscriptRecord,
   type TranscriptRecord,
 } from "../src/index.js";
@@ -217,6 +218,32 @@ describe("trusted transcript records", () => {
     });
     expect(() => parseTranscriptExport(BOARD, withoutTimezone)).toThrow(/timezone-qualified/);
     expect(() => parseTranscriptExport(BOARD, localeTimestamp)).toThrow(/timezone-qualified/);
+  });
+
+  it("validates the room name even when the export has no rows", () => {
+    // The room check used to live only inside transcriptRecord, which an empty
+    // export never calls — so a mistyped room silently "parsed" as an empty
+    // transcript and hid the caller's bug behind a clean empty result.
+    expect(parseTranscriptExport(BOARD, "")).toEqual([]);
+    expect(parseTranscriptExport(BOARD, "\n\n")).toEqual([]);
+    for (const badRoom of ["BAD ROOM", "", "has space", "-leading-dash", "x".repeat(49)]) {
+      expect(() => parseTranscriptExport(badRoom, ""), badRoom).toThrow(/invalid transcript room/);
+      expect(() => parseTranscriptExport(badRoom, "\n"), badRoom).toThrow(/invalid transcript room/);
+    }
+
+    // A non-string room must not slip through regex coercion either:
+    // ROOM_NAME.test(123) tests "123", and .test(null) tests "null".
+    const message = {
+      seq: 1,
+      ts: "2026-09-03T23:50:00Z",
+      from: payer.did,
+      text: "hello",
+    };
+    for (const badRoom of [123, null, undefined, true, {}]) {
+      expect(() => parseTranscriptExport(badRoom as never, ""), String(badRoom)).toThrow(/invalid transcript room/);
+      expect(() => transcriptRecord(badRoom as never, message), String(badRoom)).toThrow(/invalid transcript room/);
+    }
+    expect(transcriptRecord(BOARD, message).room).toBe(BOARD);
   });
 
   it("preserves exact nonces above 2^53 in export rows (#78)", () => {

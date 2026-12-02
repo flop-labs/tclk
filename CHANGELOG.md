@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `parseTranscriptExport` now validates the room name even when the export has
+  no rows. The check previously lived only in `transcriptRecord`, which an
+  empty export never calls, so an invalid room silently parsed as an empty
+  transcript. A non-string room no longer slips through regex coercion
+  (`123` testing as `"123"`, `null` as `"null"`) in either entry point.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
