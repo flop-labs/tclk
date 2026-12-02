@@ -471,6 +471,38 @@ describe("tclk MemoryRail (reference rail predicates)", () => {
   it("lockTerms refuses a contract that is not accepted yet", () => {
     expect(() => lockTerms(openContract(baseOffer()))).toThrow(/not accepted/);
   });
+
+  it("lockTerms refuses terminal contracts so a dead deal cannot be funded", () => {
+    const { lock, state } = accepted();
+    expect(lockTerms(state).contract).toBe(state.contract);
+
+    const locked = applyFrame(state, {
+      type: "lock", from: PAYER_DID, contract: state.contract!, rail: "flop-htlc", ref: "escrow-1",
+    }, T0).state;
+    expect(locked.status).toBe("locked");
+    expect(lockTerms(locked).contract).toBe(state.contract);
+
+    // A cancelled contract still carries contract/statement/parties, so a
+    // presence-only check would hand a rail fundable terms for a dead deal:
+    // the payee could then claim on the rail and undo the cancellation.
+    const cancelled = applyFrame(state, {
+      type: "cancel", from: PAYER_DID, contract: state.contract!,
+    }, T0).state;
+    expect(cancelled.status).toBe("cancelled");
+    expect(() => lockTerms(cancelled)).toThrow(/no longer accepted/);
+
+    const claimed = applyFrame(locked, {
+      type: "reveal", from: PAYEE_DID, contract: state.contract!, ref: "escrow-1", secret: lock.preimage,
+    }, T0 + 1).state;
+    expect(claimed.status).toBe("claimed");
+    expect(() => lockTerms(claimed)).toThrow(/no longer accepted/);
+
+    const refunded = applyFrame(locked, {
+      type: "refund", from: PAYER_DID, contract: state.contract!, ref: "escrow-1",
+    }, REFUND_AFTER).state;
+    expect(refunded.status).toBe("refunded");
+    expect(() => lockTerms(refunded)).toThrow(/no longer accepted/);
+  });
 });
 
 describe("tclk venue binding", () => {

@@ -312,7 +312,11 @@ Array order still contributes bytes to a hand-built historical offer id, which i
 preserves it.
 
 `LockTerms` is derived from an accepted contract (id, lock kind, statement, amount, asset,
-parties, deadlines). The library ships `MemoryRail`, a reference implementation that enforces
+parties, deadlines). Deriving terms from a terminal contract (`claimed`, `refunded`,
+`cancelled`) MUST fail: the terms are the input to `lock`, and a cancelled contract must
+not become fundable again through a rail that only sees terms. A consumer that needs
+the terms for a post-terminal audit captures them while the contract is `accepted` or
+`locked`. The library ships `MemoryRail`, a reference implementation that enforces
 the lock/claim/refund predicates in-process — it is the executable spec of what a real rail must
 enforce and what the tests drive end-to-end. The optional `@flop-labs/tclk-flop` package
 binds the hash-lock subset to FLOP; other rails remain integrations outside this layer:
