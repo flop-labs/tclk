@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- The README Quickstart snippet now runs as written. It referenced
+  `payerDid`, `payeeDid`, `lockFrame` and `revealFrame` without defining
+  them, so copying it died on a `ReferenceError`; it now defines both
+  identities, builds the lock and reveal frames, and checks each
+  `applyFrame` verdict before folding on to `claimed`.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
