@@ -8,6 +8,16 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `decodeFrame` now refuses a frame line that is not the canonical
+  encoding. It previously parsed and validated the JSON but never compared
+  the bytes, so reordered keys, inserted whitespace, `\uXXXX` escape
+  spellings of plain characters and exponent number spellings all decoded
+  — while a stricter reader refused the same signed line, letting two
+  conforming implementations fold one transcript differently (#252). The
+  comparison re-encodes with `canonicalJson` rather than `encodeFrame`, so
+  historical lines with legacy rail spellings or duplicate rail entries
+  still decode and replay; only the spelling of the line is new. No wire
+  bytes move and no golden vector changes.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
