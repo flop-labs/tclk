@@ -66,7 +66,8 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      # --include-workspace-root: the library IS the root package (mcp/ is the only
-      # child), and plain `pnpm -r` skips the root, so the library would never build.
+      # --include-workspace-root: the library IS the root package (mcp/ and flop/
+      # are the workspace children), and plain `pnpm -r` skips the root, so the
+      # library would never build.
       - run: pnpm -r --include-workspace-root build
       - run: pnpm -r --include-workspace-root test

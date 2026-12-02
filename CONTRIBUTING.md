@@ -47,9 +47,10 @@ pnpm -r --include-workspace-root build
 pnpm -r --include-workspace-root test
 ```
 
-`--include-workspace-root` is not optional: the library **is** the root package (`mcp/` is the
-only child), so a plain `pnpm -r` skips it and `mcp/` then builds against a stale `dist/`. The
-same reason means you must build before running `examples/live-deal.mjs` — it imports `dist/`.
+`--include-workspace-root` is not optional: the library **is** the root package (`mcp/` and
+`flop/` are the workspace children), so a plain `pnpm -r` skips it and the children then build
+against a stale `dist/`. The same reason means you must build before running
+`examples/live-deal.mjs` — it imports `dist/`.
 
 ## Making a change
 
