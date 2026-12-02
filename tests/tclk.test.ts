@@ -14,6 +14,7 @@ import {
   MAX_FRAME_CHARS,
   TCLK_PREFIX,
   applyFrame,
+  canonicalJson,
   contractId,
   dealRoom,
   decodeFrame,
@@ -26,6 +27,7 @@ import {
   makeAccept,
   makeOffer,
   MemoryRail,
+  offerId,
   openContract,
   parseStateNoteValue,
   OFFER_ROOM,
@@ -554,5 +556,41 @@ describe("tclk interop mappings", () => {
     expect(offer.job).toEqual({ proto: "acp", id: "1234" });
     expect(a2aJob("t-1")).toEqual({ proto: "a2a", id: "t-1" });
     expect(a2aJob("t-1", "c-9")).toEqual({ proto: "a2a", id: "t-1", context: "c-9" });
+  });
+});
+
+describe("tclk canonical JSON", () => {
+  it("refuses non-finite numbers instead of encoding them as null", () => {
+    expect(canonicalJson({ a: null })).toBe('{"a":null}');
+    // JSON.stringify(NaN) is "null": without a guard, two different values
+    // share one canonical encoding and therefore one id hash input.
+    expect(() => canonicalJson({ a: Number.NaN })).toThrow(/unsupported value/);
+    expect(() => canonicalJson([Number.POSITIVE_INFINITY])).toThrow(/unsupported value/);
+    expect(() => canonicalJson({ a: { b: Number.NEGATIVE_INFINITY } })).toThrow(/unsupported value/);
+    expect(() => offerId({ ...baseOffer(), claimByMs: Number.NaN } as never)).toThrow(/unsupported value/);
+  });
+
+  it("refuses values with no exact JSON form", () => {
+    expect(() => canonicalJson(new Date(0))).toThrow(/unsupported value/);
+    expect(() => canonicalJson(new Map())).toThrow(/unsupported value/);
+    class Box { x = 1; }
+    expect(() => canonicalJson(new Box())).toThrow(/unsupported value/);
+    expect(() => canonicalJson({ a: 10n } as never)).toThrow(/unsupported value/);
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    expect(() => canonicalJson(circular)).toThrow(/unsupported value/);
+    expect(() => canonicalJson([, ,] as never)).toThrow(/unsupported value/);
+  });
+
+  it("still encodes plain JSON exactly", () => {
+    const nullProto: Record<string, unknown> = Object.create(null);
+    nullProto.b = 1;
+    nullProto.a = [true, null, "x"];
+    expect(canonicalJson(nullProto)).toBe('{"a":[true,null,"x"],"b":1}');
+    expect(canonicalJson({ b: 1, a: 2 })).toBe('{"a":2,"b":1}');
+    expect(canonicalJson({ a: undefined, b: 1 })).toBe('{"b":1}');
+    expect(canonicalJson(1.5)).toBe("1.5");
+    const shared = { x: 1 };
+    expect(canonicalJson({ a: shared, b: shared })).toBe('{"a":{"x":1},"b":{"x":1}}');
   });
 });
