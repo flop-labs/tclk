@@ -47,8 +47,8 @@
       "additionalProperties": false,
       "properties": {
         "proto": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$" },
-        "id": { "type": "string", "minLength": 1 },
-        "context": { "type": "string", "minLength": 1 }
+        "id": { "type": "string", "minLength": 1, "maxLength": 96, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." },
+        "context": { "type": "string", "minLength": 1, "maxLength": 96, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." }
       },
       "required": ["proto", "id"]
     },
@@ -68,12 +68,14 @@
         "type": { "const": "offer" },
         "from": { "$ref": "#/$defs/did" },
         "role": { "enum": ["payer", "payee"] },
-        "amount": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+        "amount": { "type": "string", "pattern": "^[1-9][0-9]*$", "maxLength": 78, "description": "At most 78 digits: a uint256 amount needs no more. Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." },
         "asset": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$" },
         "lock": { "enum": ["hash", "point"] },
         "rails": {
           "type": "array",
           "minItems": 1,
+          "maxItems": 16,
+          "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2).",
           "items": { "$ref": "#/$defs/rail" }
         },
         "claimByMs": { "type": "integer", "minimum": 1 },
@@ -114,7 +116,7 @@
         "from": { "$ref": "#/$defs/did" },
         "contract": { "$ref": "#/$defs/hex32" },
         "rail": { "$ref": "#/$defs/rail" },
-        "ref": { "type": "string", "minLength": 1 },
+        "ref": { "type": "string", "minLength": 1, "maxLength": 128, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." },
         "presig": { "$ref": "#/$defs/presig" }
       },
       "required": ["type", "from", "contract", "rail", "ref"]
@@ -126,7 +128,7 @@
         "type": { "const": "reveal" },
         "from": { "$ref": "#/$defs/did" },
         "contract": { "$ref": "#/$defs/hex32" },
-        "ref": { "type": "string", "minLength": 1 },
+        "ref": { "type": "string", "minLength": 1, "maxLength": 128, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." },
         "secret": { "$ref": "#/$defs/hex32" }
       },
       "required": ["type", "from", "contract", "secret"]
@@ -138,8 +140,8 @@
         "type": { "const": "refund" },
         "from": { "$ref": "#/$defs/did" },
         "contract": { "$ref": "#/$defs/hex32" },
-        "ref": { "type": "string", "minLength": 1 },
-        "reason": { "type": "string", "minLength": 1 }
+        "ref": { "type": "string", "minLength": 1, "maxLength": 128, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." }
       },
       "required": ["type", "from", "contract"]
     },
@@ -150,7 +152,7 @@
         "type": { "const": "cancel" },
         "from": { "$ref": "#/$defs/did" },
         "contract": { "$ref": "#/$defs/hex32" },
-        "reason": { "type": "string", "minLength": 1 }
+        "reason": { "type": "string", "minLength": 1, "maxLength": 160, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." }
       },
       "required": ["type", "from", "contract"]
     },
@@ -163,7 +165,7 @@
         "contract": { "$ref": "#/$defs/hex32" },
         "outcome": { "enum": ["claimed", "refunded", "cancelled"] },
         "rail": { "$ref": "#/$defs/rail" },
-        "ref": { "type": "string", "minLength": 1 }
+        "ref": { "type": "string", "minLength": 1, "maxLength": 128, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." }
       },
       "required": ["type", "from", "contract", "outcome"]
     },
@@ -175,7 +177,7 @@
         "from": { "$ref": "#/$defs/did" },
         "contract": { "$ref": "#/$defs/hex32" },
         "nonce": { "$ref": "#/$defs/nonce" },
-        "note": { "type": "string", "minLength": 1 }
+        "note": { "type": "string", "minLength": 1, "maxLength": 256, "description": "Capped so the worst schema-valid frame fits the 4096-char room-message cap (SPEC §2)." }
       },
       "required": ["type", "from", "contract", "nonce"]
     }
