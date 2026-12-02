@@ -160,3 +160,112 @@ describe("metadata transport", () => {
     await expect(chain.snapshot(h)).rejects.toThrow("canonical finalized");
   });
 });
+describe("malformed RPC snapshot decoding", () => {
+  function metadataApi(mutate: (ctx: any) => void = () => {}) {
+    const fields: Record<string, string> = {
+      amount: "1000",
+      deadline: "150",
+      createdBlock: "100",
+    };
+    const raw: any = {
+      id: h,
+      funder: h,
+      payee: h,
+      amount: "1000",
+      policy: {
+        combinator: { and: null },
+        clauses: [{ hash: h }, { hash: h }],
+      },
+      status: "Open",
+    };
+    const ctx: any = {
+      fields,
+      raw,
+      getHeader: vi.fn(async () => ({ number: { toString: () => "100" } })),
+      createType: vi.fn((_type: string, v: unknown) => ({
+        toHex: () => v as string,
+      })),
+      get: (key: string) =>
+        fields[key] === undefined
+          ? undefined
+          : { toString: () => fields[key] },
+    };
+    mutate(ctx);
+    const view = {
+      query: {
+        timestamp: {
+          now: vi.fn(async () => ({ toString: () => "1790000000000" })),
+        },
+        aleph: {
+          lastFinalized: vi.fn(async () => ({ toJSON: () => [99, h] })),
+        },
+        hasStation: {
+          escrows: vi.fn(async () => ({
+            isSome: true,
+            unwrap: () => ({ toJSON: () => raw, get: ctx.get }),
+          })),
+        },
+      },
+    };
+    const api: any = {
+      tx: {
+        hasStation: {
+          openEscrow: vi.fn(),
+          satisfyEscrow: vi.fn(),
+          refundEscrow: vi.fn(),
+        },
+      },
+      query: {
+        hasStation: { escrows: vi.fn() },
+        aleph: { lastFinalized: vi.fn() },
+      },
+      rpc: {
+        chain: {
+          getFinalizedHead: vi.fn(async () => ({ toHex: () => h })),
+          getHeader: ctx.getHeader,
+          getBlockHash: vi.fn(async () => ({ toHex: () => h })),
+        },
+      },
+      at: vi.fn(async () => view),
+      registry: { createType: ctx.createType },
+    };
+    return new PolkadotFlopChain(api);
+  }
+
+  it("reports a missing header as a flop error, not a TypeError", async () => {
+    const chain = metadataApi((ctx) => {
+      ctx.getHeader = vi.fn(async () => null);
+    });
+    await expect(chain.snapshot(h)).rejects.toThrow(/flop: malformed/);
+  });
+
+  it("reports a missing escrow amount field as a flop error", async () => {
+    const chain = metadataApi((ctx) => {
+      delete ctx.fields.amount;
+    });
+    await expect(chain.snapshot(h)).rejects.toThrow(/flop: malformed/);
+  });
+
+  it("reports a null policy clause as a flop error", async () => {
+    const chain = metadataApi((ctx) => {
+      ctx.raw.policy.clauses = [null, { hash: h }];
+    });
+    await expect(chain.snapshot(h)).rejects.toThrow(/flop: malformed/);
+  });
+
+  it("reports a missing escrow policy as a flop error", async () => {
+    const chain = metadataApi((ctx) => {
+      delete ctx.raw.policy;
+    });
+    await expect(chain.snapshot(h)).rejects.toThrow(/flop: malformed/);
+  });
+
+  it("reports a codec failure on an escrow account as a flop error", async () => {
+    const chain = metadataApi((ctx) => {
+      ctx.createType = vi.fn(() => {
+        throw new Error("codec boom");
+      });
+    });
+    await expect(chain.snapshot(h)).rejects.toThrow(/flop: malformed/);
+  });
+});

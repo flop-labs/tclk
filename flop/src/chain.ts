@@ -133,38 +133,53 @@ export class PolkadotFlopChain implements FlopChain {
       );
   }
   async snapshot(escrowId?: string, at?: string): Promise<FlopSnapshot> {
-    const hash = at ?? (await this.api.rpc.chain.getFinalizedHead()).toHex();
+    const hash =
+      at ?? (await this.api.rpc.chain.getFinalizedHead())?.toHex();
+    if (typeof hash !== "string" || !HEX32.test(hash))
+      throw new Error("flop: malformed finalized head");
     const [view, header, genesis] = await Promise.all([
       this.api.at(hash),
       this.api.rpc.chain.getHeader(hash),
       this.api.rpc.chain.getBlockHash(0),
     ]);
-    const number = integer(header.number.toString(), "height");
+    // A pruned non-archive RPC answers getHeader with null; report that as a
+    // malformed snapshot instead of dereferencing it.
+    const number = integer(header?.number?.toString(), "height");
     // api.at alone accepts a noncanonical block hash. Explicitly check both canonicality
     // and finalized membership, including when restoring a reference from another process.
     const finalized = await this.api.rpc.chain.getHeader(
       await this.api.rpc.chain.getFinalizedHead(),
     );
     if (
-      number > integer(finalized.number.toString(), "finalized height") ||
-      (await this.api.rpc.chain.getBlockHash(number)).toHex() !== hash
+      number > integer(finalized?.number?.toString(), "finalized height") ||
+      (await this.api.rpc.chain.getBlockHash(number))?.toHex() !== hash
     )
       throw new Error("flop: snapshot is not canonical finalized state");
+    const timestampQuery = view?.query?.timestamp?.now;
+    const prefixQuery = view?.query?.aleph?.lastFinalized;
+    if (
+      typeof timestampQuery !== "function" ||
+      typeof prefixQuery !== "function"
+    )
+      throw new Error("flop: malformed finalized snapshot");
     const [timestamp, prefix] = await Promise.all([
-      view.query.timestamp.now(),
-      view.query.aleph.lastFinalized(),
+      timestampQuery(),
+      prefixQuery(),
     ]);
-    const prefixJson = prefix.toJSON();
+    const prefixJson = prefix?.toJSON();
     if (
       prefixJson !== null &&
       (!Array.isArray(prefixJson) || prefixJson.length !== 2)
     )
       throw new Error("flop: malformed runtime finality prefix");
+    const genesisHex = genesis?.toHex();
+    if (typeof genesisHex !== "string" || !HEX32.test(genesisHex))
+      throw new Error("flop: malformed genesis hash");
     const snapshot: FlopSnapshot = {
-      genesis: genesis.toHex(),
+      genesis: genesisHex,
       hash,
       number,
-      timestampMs: integer(timestamp.toString(), "timestamp"),
+      timestampMs: integer(timestamp?.toString(), "timestamp"),
       // Mirrors AlephFinalizedPrefix's documented bootstrap behavior exactly.
       finalizedNumber:
         prefixJson === null
@@ -172,19 +187,34 @@ export class PolkadotFlopChain implements FlopChain {
           : integer(prefixJson[0], "runtime finalized height"),
     };
     if (escrowId !== undefined) {
-      const codec = (await view.query.hasStation.escrows(
-        escrowId,
-      )) as Option<Struct>;
+      const escrowsQuery = view.query?.hasStation?.escrows;
+      if (typeof escrowsQuery !== "function")
+        throw new Error("flop: malformed escrow record");
+      const codec = (await escrowsQuery(escrowId)) as Option<Struct>;
+      if (
+        !codec ||
+        typeof codec.isSome !== "boolean" ||
+        typeof codec.unwrap !== "function"
+      )
+        throw new Error("flop: malformed escrow record");
       if (codec.isSome) {
         const record = codec.unwrap();
-        const raw = record.toJSON() as Record<string, unknown>;
+        const raw = record?.toJSON() as Record<string, unknown> | null;
+        if (!raw || typeof raw !== "object" || Array.isArray(raw))
+          throw new Error("flop: malformed escrow record");
         // Re-encode accounts through metadata: JSON may use SS58, while DID mapping is AccountId32.
-        const account = (value: unknown) =>
-          this.api.registry.createType("AccountId32", value).toHex();
-        const p = raw.policy as {
-          combinator: unknown;
-          clauses: Record<string, unknown>[];
+        const account = (value: unknown) => {
+          try {
+            return this.api.registry.createType("AccountId32", value).toHex();
+          } catch {
+            throw new Error("flop: malformed escrow account");
+          }
         };
+        const p = raw.policy as
+          | { combinator: unknown; clauses: Record<string, unknown>[] }
+          | undefined;
+        if (!p || typeof p !== "object" || !Array.isArray(p.clauses))
+          throw new Error("flop: malformed escrow policy");
         // Combinator has a data-bearing Threshold variant: SCALE JSON encodes And
         // as {and:null}, not the plain string used by the fieldless status enum.
         const combinator =
@@ -197,6 +227,8 @@ export class PolkadotFlopChain implements FlopChain {
         const policy = {
           combinator,
           clauses: p.clauses.map((clause) => {
+            if (!clause || typeof clause !== "object" || Array.isArray(clause))
+              throw new Error("flop: malformed escrow policy");
             const keys = Object.keys(clause);
             if (
               keys.length === 1 &&
@@ -207,18 +239,28 @@ export class PolkadotFlopChain implements FlopChain {
             return clause; // Any extra/unknown policy leaf fails the exact policy comparison.
           }),
         };
-        const amount = record.get("amount")!.toString();
+        const field = (name: string): string => {
+          let value: unknown;
+          try {
+            value = record.get(name);
+          } catch {
+            throw new Error(`flop: malformed escrow ${name}`);
+          }
+          if (value == null)
+            throw new Error(`flop: malformed escrow ${name}`);
+          return value.toString();
+        };
+        const amount = field("amount");
+        if (!/^(0|[1-9][0-9]*)$/.test(amount))
+          throw new Error("flop: malformed escrow amount");
         const escrow: FlopEscrow = {
           id: String(raw.id),
           funder: account(raw.funder),
           payee: account(raw.payee),
           amount,
           policy,
-          deadline: integer(record.get("deadline")!.toString(), "deadline"),
-          createdBlock: integer(
-            record.get("createdBlock")!.toString(),
-            "created block",
-          ),
+          deadline: integer(field("deadline"), "deadline"),
+          createdBlock: integer(field("createdBlock"), "created block"),
           status: String(raw.status),
         };
         snapshot.escrow = escrow;

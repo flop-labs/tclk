@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-flop`: a malformed RPC snapshot now fails with a `flop:`
+  error instead of a raw `TypeError` or codec exception. A pruned header, a
+  missing escrow field, a missing or malformed escrow policy, and an account
+  the codec cannot re-encode are all reported as malformed snapshot data, so
+  callers can tell RPC/data damage apart from a terms mismatch.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
