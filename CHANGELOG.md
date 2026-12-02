@@ -8,6 +8,12 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `MemoryRail.lock` now snapshots the lock terms instead of storing the
+  caller's object by reference. Mutating that object after locking silently
+  rewrote the escrow the rail held — claim was judged against the mutated
+  statement and the refund instant moved with the mutated deadline — while
+  `verifyLock` with the original terms reported a mismatch against a lock
+  that had never changed on the rail's side of the call.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
