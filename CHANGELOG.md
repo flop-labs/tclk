@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `examples/audit-export.mjs` now names the export file it cannot read and
+  exits 2, matching its usage error, instead of dying with a raw Node stack
+  trace on a mistyped path.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
