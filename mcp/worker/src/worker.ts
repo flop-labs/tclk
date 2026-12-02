@@ -502,6 +502,41 @@ function tclkEnv(env: Env): TclkEnv {
 }
 
 /**
+ * Read the request body under the cap, or `null` when it exceeds it.
+ *
+ * The cap is enforced while reading, chunk by chunk, in bytes — not after
+ * `request.text()` has already paid for the whole body. `content-length` is the
+ * client's claim and a chunked body does not carry one at all, so the declared
+ * length above is only a fast path; this reader is the bound itself. Crossing it
+ * cancels the stream immediately, so an oversized body costs the cap's worth of
+ * reading rather than its own full size. Counting `byteLength` also measures in
+ * the unit the cap and the 413 both name.
+ */
+async function readRequestBody(request: Request): Promise<string | null> {
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
  * The whole endpoint. `fetchImpl` is injected only by the tests; in production it is
  * omitted and `createClient` uses the platform `fetch`.
  */
@@ -542,14 +577,13 @@ export async function handleRequest(
 
   let body: string;
   try {
-    body = await request.text();
+    const read = await readRequestBody(request);
+    if (read === null) {
+      return jsonResponse({ error: `body exceeds ${MAX_BODY_BYTES} bytes` }, 413);
+    }
+    body = read;
   } catch {
     return rpcError(null, PARSE_ERROR, "could not read the request body", 400);
-  }
-  // Re-checked after reading: `content-length` is the client's claim, and a chunked body
-  // does not carry one at all.
-  if (body.length > MAX_BODY_BYTES) {
-    return jsonResponse({ error: `body exceeds ${MAX_BODY_BYTES} bytes` }, 413);
   }
 
   let parsed: unknown;

@@ -424,6 +424,60 @@ describe("HTTP and JSON-RPC framing", () => {
     expect(badEnum.body.error.code).toBe(-32602);
   });
 
+  it("413s an oversized streamed body without reading it all", async () => {
+    // No content-length: the cap must bite while reading, not after. The stream
+    // counts its pulls and records cancellation, so "read everything, then
+    // rejected" fails here even though the status code is the same 413.
+    let pulls = 0;
+    let cancelled = false;
+    const chunk = new Uint8Array(600_000).fill(0x78);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls > 5) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const request = new Request(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: stream,
+      // Node's fetch requires this for a streamed body; Workers does not.
+      duplex: "half",
+    } as RequestInit);
+    const response = await handleRequest(request, ENV);
+    expect(response.status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(pulls).toBeLessThanOrEqual(3);
+  });
+
+  it("accepts a small streamed body", async () => {
+    const payload = new TextEncoder().encode(
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+    );
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(payload);
+        controller.close();
+      },
+    });
+    const request = new Request(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    const response = await handleRequest(request, ENV);
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as any).result).toEqual({});
+  });
+
   it("413s an oversized body", async () => {
     const response = await handleRequest(
       new Request(url, {
