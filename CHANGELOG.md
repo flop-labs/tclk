@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- The frame schema now bounds its free-string leaves (`job.id`/`job.context`, `amount`,
+  rail `ref`, `reason`, heartbeat `note`) and the offer `rails` array, so a schema-valid
+  frame always fits the 4096-char room-message cap the encoder and decoder enforce.
+  Previously a schema-valid frame with, say, a 5000-char `reason` was refused by
+  `encodeFrame`. Decoder behavior is unchanged — the 4096 total still governs replay.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
