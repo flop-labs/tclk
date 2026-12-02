@@ -280,6 +280,34 @@ describe("tclk state machine", () => {
     expect(contradictoryReceipt.state).toBe(claimed.state);
   });
 
+  it("refuses a pre-signature attached to a hash lock, without changing state", () => {
+    const { state } = accepted(); // hash lock
+    const presig = { nonce: "0x02" + "22".repeat(32), s: "0x11" };
+
+    // A presig is an adaptor pre-signature under a point statement Y; under a
+    // 32-byte hash statement it can never verify, so storing it would leave
+    // state.presig asserting an adaptor relationship that does not exist.
+    // The frame layer cannot see this — it does not know the offer — so the
+    // machine, which re-checks statement/lock-kind fit at accept, must.
+    const refused = applyFrame(state, {
+      type: "lock", from: PAYER_DID, contract: state.contract!, rail: "flop-htlc",
+      ref: "escrow-42", presig,
+    }, T0 + 1);
+    expect(refused.ok).toBe(false);
+    expect(refused.reason).toMatch(/presig/);
+    expect(refused.state).toBe(state);
+    expect(refused.state.status).toBe("accepted");
+    expect(refused.state.presig).toBeUndefined();
+
+    // The same lock without the presig still lands.
+    const locked = applyFrame(state, {
+      type: "lock", from: PAYER_DID, contract: state.contract!, rail: "flop-htlc", ref: "escrow-42",
+    }, T0 + 1);
+    expect(locked.ok).toBe(true);
+    expect(locked.state.status).toBe("locked");
+    expect(locked.state.presig).toBeUndefined();
+  });
+
   it.each([
     ["NaN", Number.NaN],
     ["Infinity", Number.POSITIVE_INFINITY],

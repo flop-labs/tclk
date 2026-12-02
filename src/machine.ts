@@ -161,6 +161,13 @@ export function applyFrame(state: ContractState, frame: TclkFrame, nowMs: number
       if (!tclk1OfferIncludesRail(state.offer.rails, frame.rail)) {
         return reject(state, `rail ${frame.rail} was not offered`);
       }
+      // A presig is an adaptor pre-signature under a point statement; under a
+      // hash statement it can never verify. The frame layer cannot see this —
+      // it does not know the offer — so re-check the lock-kind fit here, the
+      // same contextual guard the accept transition applies to statements.
+      if (state.offer.lock === "hash" && frame.presig !== undefined) {
+        return reject(state, "a hash lock cannot carry a presig");
+      }
       return {
         ok: true,
         state: { ...state, status: "locked", rail: frame.rail, railRef: frame.ref, presig: frame.presig },
