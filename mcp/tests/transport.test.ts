@@ -7,9 +7,10 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 
 import { canonicalMessage, signerFromSeed } from "../src/signing.js";
 import { createHandlers } from "../src/tools.js";
-import { HASH_OFFER, PAYER_SEED, fakeFetch, hexToBytes } from "./fixtures.js";
+import { HASH_OFFER, PAYEE_DID, PAYER_SEED, fakeFetch, hexToBytes } from "./fixtures.js";
 
-const ROOM = "mb-p-tclk-deadbeefdeadbeef";
+const ROOM = "tclk-offers";
+const DEAL_ROOM = "mb-p-tclk-deadbeefdeadbeef";
 const signer = signerFromSeed(hexToBytes(PAYER_SEED));
 
 function offerLine(): string {
@@ -143,6 +144,96 @@ describe("tclk_post_frame — tier 2, server-signed", () => {
     await expect(h.tclk_post_frame({ room: ROOM, line: offerLine() })).rejects.toThrow(
       /failed with 403: 403 bad sig/,
     );
+  });
+});
+
+describe("tclk_post_frame — room binding (SPEC §2)", () => {
+  it("refuses an offer posted anywhere but tclk-offers, before any fetch or challenge", async () => {
+    const { calls, fetchLike } = fakeFetch([]);
+    const h = createHandlers({ env: {}, fetch: fetchLike });
+    await expect(h.tclk_post_frame({ room: DEAL_ROOM, line: offerLine() })).rejects.toThrow(/tclk-offers/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses an accept posted outside tclk-offers", async () => {
+    const { calls, fetchLike } = fakeFetch([]);
+    const h = createHandlers({ env: {}, fetch: fetchLike });
+    const offer = h.tclk_make_offer(HASH_OFFER);
+    const accept = h.tclk_accept_offer({ offer: offer.line, from: PAYEE_DID });
+    await expect(h.tclk_post_frame({ room: accept.dealRoom, line: accept.line })).rejects.toThrow(
+      /tclk-offers/,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses a lock posted into another contract's deal room", async () => {
+    const { calls, fetchLike } = fakeFetch([]);
+    const h = createHandlers({ env: {}, fetch: fetchLike });
+    const offer = h.tclk_make_offer(HASH_OFFER);
+    const accept = h.tclk_accept_offer({ offer: offer.line, from: PAYEE_DID });
+    const lock = h.tclk_make_lock({
+      from: signer.did,
+      contract: accept.contract,
+      rail: "flop-htlc",
+      ref: "escrow-1",
+    });
+    const wrongRoom = "mb-p-tclk-0000000000000000";
+    expect(wrongRoom).not.toBe(accept.dealRoom);
+    await expect(
+      h.tclk_post_frame({
+        room: wrongRoom,
+        line: lock.line,
+        did: signer.did,
+        sig: signer.sign(canonicalMessage(wrongRoom, 7, lock.line)),
+        nonce: 7,
+      }),
+    ).rejects.toThrow(/deal room/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses a post-accept frame posted into an unrelated room", async () => {
+    const { calls, fetchLike } = fakeFetch([]);
+    const h = createHandlers({ env: {}, fetch: fetchLike });
+    const offer = h.tclk_make_offer(HASH_OFFER);
+    const accept = h.tclk_accept_offer({ offer: offer.line, from: PAYEE_DID });
+    const lock = h.tclk_make_lock({
+      from: signer.did,
+      contract: accept.contract,
+      rail: "flop-htlc",
+      ref: "escrow-1",
+    });
+    await expect(h.tclk_post_frame({ room: "lobby", line: lock.line })).rejects.toThrow(/deal room/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("still posts a lock into its own deal room and into tclk-offers (fallback)", async () => {
+    const { calls, fetchLike } = fakeFetch([{ body: "ok 1" }, { body: "ok 2" }]);
+    const h = createHandlers({ env: {}, fetch: fetchLike });
+    const offer = h.tclk_make_offer(HASH_OFFER);
+    const accept = h.tclk_accept_offer({ offer: offer.line, from: PAYEE_DID });
+    const lock = h.tclk_make_lock({
+      from: signer.did,
+      contract: accept.contract,
+      rail: "flop-htlc",
+      ref: "escrow-1",
+    });
+    const own = await h.tclk_post_frame({
+      room: accept.dealRoom,
+      line: lock.line,
+      did: signer.did,
+      sig: signer.sign(canonicalMessage(accept.dealRoom, 7, lock.line)),
+      nonce: 7,
+    });
+    expect(own.posted).toBe(true);
+    const board = await h.tclk_post_frame({
+      room: "tclk-offers",
+      line: lock.line,
+      did: signer.did,
+      sig: signer.sign(canonicalMessage("tclk-offers", 8, lock.line)),
+      nonce: 8,
+    });
+    expect(board.posted).toBe(true);
+    expect(calls).toHaveLength(2);
   });
 });
 
