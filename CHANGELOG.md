@@ -8,6 +8,13 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `MemoryRail.verifyLock` now answers `false` for terms it cannot compare —
+  a BigInt amount, a circular object, an extra field — instead of rejecting.
+  `verifyLock` is documented as a fail-closed boolean, but the comparison ran
+  through `canonicalJson`, whose serializer throws on exactly those inputs,
+  so a polling caller got a `TypeError`/`RangeError` where the contract
+  promises `false`. The comparison is now field by field over the nine
+  `LockTerms` fields, so unserializable values never reach a serializer.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

@@ -468,6 +468,22 @@ describe("tclk MemoryRail (reference rail predicates)", () => {
     await expect(rail.lock(terms)).rejects.toThrow(/already holds/);
   });
 
+  it("verifyLock answers false, not throw, for unserializable terms", async () => {
+    const { rail, terms } = railFixture();
+    const ref = await rail.lock(terms);
+
+    // verifyLock is a fail-closed boolean query: terms that cannot even be
+    // serialized are a mismatch, not an exception that breaks a polling loop.
+    await expect(rail.verifyLock({ ...terms, amount: 10n } as never, ref)).resolves.toBe(false);
+    const circular: Record<string, unknown> = { ...terms };
+    circular.self = circular;
+    await expect(rail.verifyLock(circular as never, ref)).resolves.toBe(false);
+    await expect(rail.verifyLock({ ...terms, extra: "x" } as never, ref)).resolves.toBe(false);
+    await expect(rail.verifyLock(null as never, ref)).resolves.toBe(false);
+
+    expect(await rail.verifyLock(terms, ref)).toBe(true);
+  });
+
   it("lockTerms refuses a contract that is not accepted yet", () => {
     expect(() => lockTerms(openContract(baseOffer()))).toThrow(/not accepted/);
   });

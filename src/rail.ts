@@ -8,7 +8,6 @@
 
 import type { ContractState } from "./machine.js";
 import type { LockKind } from "./frames.js";
-import { canonicalJson } from "./frames.js";
 import { verifySecret } from "./locks.js";
 import type { CanonicalRailId } from "./rails.js";
 
@@ -93,10 +92,24 @@ export class MemoryRail implements SettlementRail {
 
   async verifyLock(terms: LockTerms, ref: string): Promise<boolean> {
     const held = this.locks.get(ref);
+    if (held === undefined || held.status !== "locked") return false;
+    // A fail-closed boolean query: terms that are not exactly the nine
+    // LockTerms fields — an extra key, a BigInt amount, a circular object —
+    // are a mismatch, never an exception. Comparing field by field keeps
+    // unserializable values out of the comparison entirely instead of
+    // letting a serializer throw (or recurse) on them.
+    if (!terms || typeof terms !== "object" || Object.keys(terms).length !== 9) return false;
+    const expected = held.terms;
     return (
-      held !== undefined &&
-      held.status === "locked" &&
-      canonicalJson(held.terms) === canonicalJson(terms)
+      terms.contract === expected.contract &&
+      terms.lock === expected.lock &&
+      terms.statement === expected.statement &&
+      terms.amount === expected.amount &&
+      terms.asset === expected.asset &&
+      terms.payer === expected.payer &&
+      terms.payee === expected.payee &&
+      terms.claimByMs === expected.claimByMs &&
+      terms.refundAfterMs === expected.refundAfterMs
     );
   }
 
