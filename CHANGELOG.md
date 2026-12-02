@@ -8,6 +8,15 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `canonicalJson` now refuses values with no exact JSON form instead of
+  coercing them: non-finite numbers (`NaN`, `±Infinity`) no longer encode
+  as `null`, and non-plain objects (a `Date`, a class instance, a `Map`) no
+  longer shrink to `{}`. The encoding is the input to the offer/contract
+  id hashes, so a coercion there made two different values share one id
+  hash input. BigInt, circular structures and sparse-array holes are
+  refused with the same `tclk:` error rather than leaking a serializer
+  `TypeError`/`RangeError`. Finite numbers, plain objects (including
+  null-prototype ones) and every golden vector encode exactly as before.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

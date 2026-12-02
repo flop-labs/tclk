@@ -215,20 +215,54 @@ function validatePaymentKey(v: unknown, name: string): string {
 
 // ── Canonical encoding ───────────────────────────────────────────────────────
 
-/** Deterministic JSON: sorted keys, compact, undefined dropped. */
+/**
+ * Deterministic JSON: sorted keys, compact, undefined dropped.
+ *
+ * Exact, not coercive: the encoding is the input to the id hashes, so two
+ * different values must never share one encoding. Non-finite numbers are
+ * refused rather than encoded as `null` (JSON.stringify's spelling), and
+ * only plain objects are encoded — a Date or class instance has no exact
+ * JSON form here and must not silently shrink to `{}`. BigInt, functions,
+ * symbols, sparse-array holes and circular structures are refused with the
+ * same `tclk:` error instead of leaking a serializer TypeError/RangeError.
+ */
 export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    const encoded = JSON.stringify(value);
-    if (encoded === undefined) fail("frame contains an unsupported value");
-    return encoded;
+  return encodeCanonical(value, new Set());
+}
+
+function encodeCanonical(value: unknown, ancestors: Set<object>): string {
+  if (value === null) return "null";
+  switch (typeof value) {
+    case "string":
+    case "boolean":
+      return JSON.stringify(value);
+    case "number":
+      if (!Number.isFinite(value)) fail("frame contains an unsupported value");
+      return JSON.stringify(value);
+    case "object":
+      break;
+    default:
+      fail("frame contains an unsupported value");
   }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  const record = value as Record<string, unknown>;
-  return `{${Object.keys(record)
-    .sort()
-    .filter((key) => record[key] !== undefined)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(",")}}`;
+  if (ancestors.has(value)) fail("frame contains an unsupported value");
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const parts: string[] = [];
+      for (let i = 0; i < value.length; i++) parts.push(encodeCanonical(value[i], ancestors));
+      return `[${parts.join(",")}]`;
+    }
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) fail("frame contains an unsupported value");
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .sort()
+      .filter((key) => record[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${encodeCanonical(record[key], ancestors)}`)
+      .join(",")}}`;
+  } finally {
+    ancestors.delete(value);
+  }
 }
 
 /** Escape every non-ASCII char so the stored line equals the signed line. */
