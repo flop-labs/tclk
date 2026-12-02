@@ -63,27 +63,68 @@ async function fail(response: Response, what: string): Promise<never> {
   throw new Error(`tclk-mcp: ${what} failed with ${response.status}${firstLine ? `: ${firstLine}` : ""}`);
 }
 
-export function createClient(opts: { baseUrl?: string; fetch?: FetchLike } = {}): TechnocoreClient {
+/** Default bound for a post or a window read. A venue that has not answered in 30s is not answering. */
+const DEFAULT_TIMEOUT_MS = 30_000;
+/** An export is a whole room history and may legitimately take longer to serve. */
+const DEFAULT_EXPORT_TIMEOUT_MS = 60_000;
+
+export function createClient(
+  opts: { baseUrl?: string; fetch?: FetchLike; timeoutMs?: number } = {},
+): TechnocoreClient {
   const baseUrl = (opts.baseUrl ?? DEFAULT_TECHNOCORE_URL).replace(/\/+$/, "");
   const doFetch: FetchLike =
     opts.fetch ?? ((input, init) => globalThis.fetch(input, init) as Promise<Response>);
+  if (
+    opts.timeoutMs !== undefined &&
+    (!Number.isFinite(opts.timeoutMs) || opts.timeoutMs <= 0)
+  ) {
+    throw new Error(`tclk-mcp: timeoutMs must be a positive number of milliseconds, got ${opts.timeoutMs}`);
+  }
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const exportTimeoutMs = opts.timeoutMs ?? DEFAULT_EXPORT_TIMEOUT_MS;
+
+  /**
+   * One bounded request, body included. Every call this client makes goes through
+   * here: without a bound, a venue that accepts the connection and never answers
+   * hangs the tool call until the runtime's own multi-minute default, and then
+   * surfaces as a raw abort error rather than a tclk-mcp one. The signal covers
+   * the body read too, so a venue that stalls mid-body is bounded the same way.
+   */
+  async function request<T>(
+    what: string,
+    boundMs: number,
+    run: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const signal = AbortSignal.timeout(boundMs);
+    try {
+      return await run(signal);
+    } catch (error) {
+      if (signal.aborted) {
+        throw new Error(`tclk-mcp: ${what} timed out after ${boundMs}ms`);
+      }
+      throw error;
+    }
+  }
 
   return {
     baseUrl,
     async postSigned(room, post) {
       assertRoomName(room);
-      const response = await doFetch(`${baseUrl}/r/${room}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          did: post.did,
-          sig: post.sig,
-          nonce: String(post.nonce),
-          text: post.text,
-        }),
+      return request(`POST /r/${room}`, timeoutMs, async (signal) => {
+        const response = await doFetch(`${baseUrl}/r/${room}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            did: post.did,
+            sig: post.sig,
+            nonce: String(post.nonce),
+            text: post.text,
+          }),
+          signal,
+        });
+        if (!response.ok) await fail(response, `POST /r/${room}`);
+        return await response.text();
       });
-      if (!response.ok) await fail(response, `POST /r/${room}`);
-      return await response.text();
     },
 
     async readRoom(room, since) {
@@ -95,27 +136,35 @@ export function createClient(opts: { baseUrl?: string; fetch?: FetchLike } = {})
         }
         query.set("since", String(since));
       }
-      const response = await doFetch(`${baseUrl}/r/${room}?${query.toString()}`, { method: "GET" });
-      if (!response.ok) await fail(response, `GET /r/${room}`);
-      let view: unknown;
-      try {
-        const text = await response.text();
-        view = parseRecordJson(text);
-      } catch {
-        throw new Error(`tclk-mcp: GET /r/${room} did not return JSON`);
-      }
-      const parsed = view as Partial<RoomView>;
-      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.messages)) {
-        throw new Error(`tclk-mcp: GET /r/${room} returned no messages array`);
-      }
-      return parsed as RoomView;
+      return request(`GET /r/${room}`, timeoutMs, async (signal) => {
+        const response = await doFetch(`${baseUrl}/r/${room}?${query.toString()}`, {
+          method: "GET",
+          signal,
+        });
+        if (!response.ok) await fail(response, `GET /r/${room}`);
+        let view: unknown;
+        try {
+          const text = await response.text();
+          view = parseRecordJson(text);
+        } catch (error) {
+          if (signal.aborted) throw error;
+          throw new Error(`tclk-mcp: GET /r/${room} did not return JSON`);
+        }
+        const parsed = view as Partial<RoomView>;
+        if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.messages)) {
+          throw new Error(`tclk-mcp: GET /r/${room} returned no messages array`);
+        }
+        return parsed as RoomView;
+      });
     },
 
     async exportRoom(room) {
       assertRoomName(room);
-      const response = await doFetch(`${baseUrl}/r/${room}/export`, { method: "GET" });
-      if (!response.ok) await fail(response, `GET /r/${room}/export`);
-      return parseTranscriptExport(room, await response.text());
+      return request(`GET /r/${room}/export`, exportTimeoutMs, async (signal) => {
+        const response = await doFetch(`${baseUrl}/r/${room}/export`, { method: "GET", signal });
+        if (!response.ok) await fail(response, `GET /r/${room}/export`);
+        return parseTranscriptExport(room, await response.text());
+      });
     },
   };
 }
