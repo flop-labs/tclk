@@ -203,6 +203,17 @@ describe("paper rail — reads are anonymous input", () => {
     await expect(rail2.claim(ref, deal.secret)).rejects.toThrow(/changed under us/);
   });
 
+  it("answers null, not throw, for a non-string note value", () => {
+    // decodePaperRecord documents "null on anything malformed — a bad line must
+    // not throw inside a polling loop", but a runtime non-string reached
+    // .split and leaked a TypeError instead.
+    for (const bad of [null, undefined, 123, true, {}, []]) {
+      expect(decodePaperRecord(bad as never), String(bad)).toBeNull();
+    }
+    expect(decodePaperRecord("tclkpaper1 locked hash 0x" + "ab".repeat(32) + ` ${REFUND_AFTER}`))
+      .toEqual({ status: "locked", lock: "hash", statement: "0x" + "ab".repeat(32), refundAfterMs: REFUND_AFTER });
+  });
+
   it("rejects a malformed contract id rather than sharding garbage", () => {
     expect(() => paperNote("nonsense")).toThrow(/malformed contract id/);
   });

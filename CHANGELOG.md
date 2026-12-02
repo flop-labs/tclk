@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `decodePaperRecord`, `parseStateNoteValue` and `parseCapabilityToken` now
+  answer `null` for a non-string runtime value, as their "null on anything
+  malformed" contract promises. A non-string previously reached `.split` and
+  leaked a `TypeError` into the polling loop these parsers exist to protect.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

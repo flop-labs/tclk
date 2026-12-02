@@ -71,6 +71,9 @@ export function encodePaperRecord(record: PaperRecord): string {
  * every read is anonymous input and a bad line must not throw inside a polling loop.
  */
 export function decodePaperRecord(value: string): PaperRecord | null {
+  // A runtime non-string is malformed input like any other: answer null, as
+  // documented, instead of leaking a TypeError into a polling loop.
+  if (typeof value !== "string") return null;
   const parts = value.split(" ");
   if (parts.length < 5 || parts.length > 6) return null;
   const [prefix, status, lock, statement, refundAfter, secret] = parts;

@@ -43,6 +43,9 @@ export function capabilityToken(rails: readonly string[]): string {
 
 /** Parse the capability token from a DID-note value. Null when absent or malformed. */
 export function parseCapabilityToken(note: string): string[] | null {
+  // A runtime non-string is malformed input like any other: answer null, as
+  // documented, instead of leaking a TypeError into a polling loop.
+  if (typeof note !== "string") return null;
   const token = note.split(/\s+/).find((part) => part.startsWith("tclk1:"));
   if (token === undefined) return null;
   const rails = token.slice("tclk1:".length).split(",");
@@ -84,6 +87,9 @@ export function stateNoteValue(status: TclkStatus, railRef?: string): string {
 
 /** Parse a state-note value. Null on anything malformed (world-writable input). */
 export function parseStateNoteValue(value: string): { status: TclkStatus; railRef?: string } | null {
+  // A runtime non-string is malformed input like any other: answer null, as
+  // documented, instead of leaking a TypeError into a polling loop.
+  if (typeof value !== "string") return null;
   const [status, railRef, ...rest] = value.split(" ");
   if (rest.length > 0 || !STATUSES.has(status)) return null;
   if (railRef === undefined) return { status: status as TclkStatus };
