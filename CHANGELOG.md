@@ -8,6 +8,19 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-flop`: `PolkadotFlopChain.snapshot()` now wraps any transport or decoder
+  failure into a single `flop:`-prefixed error and validates its own output (genesis/hash
+  HEX32, finalized height not above head, a positive timestamp) before returning, instead of
+  occasionally surfacing a raw `TypeError` or a snapshot that fails `FlopRail`'s own later
+  check. Escrow decoding checks the record's shape before dereferencing into it — a malformed
+  or missing policy, clause, amount, id, or status now throws `flop: malformed escrow record`
+  (or `flop: malformed escrow account` for a failing account re-encode) instead of crashing or
+  silently accepting a non-canonical amount or a stringified `"undefined"` id/status.
+  `open()` reads the transaction hash once and checks the `EscrowOpened` event's data before
+  reading it, so empty or missing event data throws the same clean, txHash-carrying error as a
+  malformed id. `connectFlopRail()` wraps a bare connection-provider rejection (a refused or
+  blackholed endpoint) into `flop: failed to connect to the FLOP node` instead of letting it
+  escape unwrapped.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

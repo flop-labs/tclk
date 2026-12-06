@@ -106,6 +106,22 @@ function integer(value: unknown, field: string): number {
   if (!Number.isSafeInteger(n)) throw new Error(`flop: unsafe ${field}`);
   return n;
 }
+/** A non-`flop:` error is transport/decoder noise; an existing `flop:` error already names
+ * the defect precisely and passes through unchanged rather than being buried under a generic
+ * wrapper. */
+function wrapped(error: unknown, message: string): Error {
+  if (error instanceof Error && error.message.startsWith("flop:")) return error;
+  return new Error(message, { cause: error });
+}
+const U128_MAX = (1n << 128n) - 1n;
+/** Canonical, positive, in-range u128 text. Rejects "0", "-5", "1e3", leading zeros, and
+ * anything above the type's range, instead of passing it through as a plausible amount. */
+function positiveU128(value: unknown, field: string): string {
+  const text = String(value);
+  if (!/^[1-9][0-9]*$/.test(text) || BigInt(text) > U128_MAX)
+    throw new Error(`flop: malformed ${field}`);
+  return text;
+}
 
 export class PolkadotFlopChain implements FlopChain {
   readonly account?: string;
@@ -133,6 +149,34 @@ export class PolkadotFlopChain implements FlopChain {
       );
   }
   async snapshot(escrowId?: string, at?: string): Promise<FlopSnapshot> {
+    let snapshot: FlopSnapshot;
+    try {
+      snapshot = await this.readSnapshot(escrowId, at);
+    } catch (error) {
+      throw wrapped(error, "flop: failed to read finalized chain state");
+    }
+    // Validates the wrapper's own output the same way FlopRail.checkSnapshot does, so a
+    // direct FlopChain consumer — which never calls checkSnapshot — cannot be handed a
+    // snapshot that claims impossible state (finalized ahead of head, a zero timestamp).
+    if (
+      !HEX32.test(snapshot.genesis) ||
+      !HEX32.test(snapshot.hash) ||
+      !Number.isSafeInteger(snapshot.number) ||
+      snapshot.number < 0 ||
+      snapshot.number > 0xffffffff ||
+      !Number.isSafeInteger(snapshot.finalizedNumber) ||
+      snapshot.finalizedNumber < 0 ||
+      snapshot.finalizedNumber > snapshot.number ||
+      !Number.isSafeInteger(snapshot.timestampMs) ||
+      snapshot.timestampMs <= 0
+    )
+      throw new Error("flop: malformed finalized snapshot");
+    return snapshot;
+  }
+  private async readSnapshot(
+    escrowId?: string,
+    at?: string,
+  ): Promise<FlopSnapshot> {
     const hash = at ?? (await this.api.rpc.chain.getFinalizedHead()).toHex();
     const [view, header, genesis] = await Promise.all([
       this.api.at(hash),
@@ -176,55 +220,77 @@ export class PolkadotFlopChain implements FlopChain {
         escrowId,
       )) as Option<Struct>;
       if (codec.isSome) {
-        const record = codec.unwrap();
-        const raw = record.toJSON() as Record<string, unknown>;
-        // Re-encode accounts through metadata: JSON may use SS58, while DID mapping is AccountId32.
-        const account = (value: unknown) =>
-          this.api.registry.createType("AccountId32", value).toHex();
-        const p = raw.policy as {
-          combinator: unknown;
-          clauses: Record<string, unknown>[];
-        };
-        // Combinator has a data-bearing Threshold variant: SCALE JSON encodes And
-        // as {and:null}, not the plain string used by the fieldless status enum.
-        const combinator =
-          p.combinator &&
-          typeof p.combinator === "object" &&
-          Object.keys(p.combinator).length === 1 &&
-          (p.combinator as Record<string, unknown>).and === null
-            ? "And"
-            : JSON.stringify(p.combinator);
-        const policy = {
-          combinator,
-          clauses: p.clauses.map((clause) => {
-            const keys = Object.keys(clause);
-            if (
-              keys.length === 1 &&
-              keys[0] === "hash" &&
-              typeof clause.hash === "string"
-            )
-              return { Hash: clause.hash };
-            return clause; // Any extra/unknown policy leaf fails the exact policy comparison.
-          }),
-        };
-        const amount = record.get("amount")!.toString();
-        const escrow: FlopEscrow = {
-          id: String(raw.id),
-          funder: account(raw.funder),
-          payee: account(raw.payee),
-          amount,
-          policy,
-          deadline: integer(record.get("deadline")!.toString(), "deadline"),
-          createdBlock: integer(
-            record.get("createdBlock")!.toString(),
-            "created block",
-          ),
-          status: String(raw.status),
-        };
-        snapshot.escrow = escrow;
+        snapshot.escrow = this.readEscrow(codec.unwrap());
       }
     }
     return snapshot;
+  }
+  /** Decodes one escrow record, checking its shape before dereferencing into it so a
+   * runtime/metadata mismatch or corrupt RPC response fails closed with a named `flop:`
+   * error instead of a raw TypeError. */
+  private readEscrow(record: Struct): FlopEscrow {
+    const field = (key: string): string => {
+      const value = record.get(key);
+      if (value === undefined) throw new Error("flop: malformed escrow record");
+      return value.toString();
+    };
+    const account = (value: unknown): string => {
+      try {
+        return this.api.registry.createType("AccountId32", value).toHex();
+      } catch (error) {
+        throw new Error("flop: malformed escrow account", { cause: error });
+      }
+    };
+    const raw = record.toJSON();
+    if (!raw || typeof raw !== "object")
+      throw new Error("flop: malformed escrow record");
+    const r = raw as Record<string, unknown>;
+    const p = r.policy as
+      | { combinator: unknown; clauses: unknown }
+      | null
+      | undefined;
+    if (!p || typeof p !== "object")
+      throw new Error("flop: malformed escrow record");
+    if (!Array.isArray(p.clauses))
+      throw new Error("flop: malformed escrow record");
+    // Combinator has a data-bearing Threshold variant: SCALE JSON encodes And
+    // as {and:null}, not the plain string used by the fieldless status enum.
+    const combinator =
+      p.combinator &&
+      typeof p.combinator === "object" &&
+      Object.keys(p.combinator).length === 1 &&
+      (p.combinator as Record<string, unknown>).and === null
+        ? "And"
+        : JSON.stringify(p.combinator);
+    const policy = {
+      combinator,
+      clauses: p.clauses.map((clause) => {
+        if (clause === null || typeof clause !== "object")
+          throw new Error("flop: malformed escrow record");
+        const keys = Object.keys(clause);
+        if (
+          keys.length === 1 &&
+          keys[0] === "hash" &&
+          typeof (clause as Record<string, unknown>).hash === "string"
+        )
+          return { Hash: (clause as Record<string, unknown>).hash as string };
+        return clause; // Any extra/unknown policy leaf fails the exact policy comparison.
+      }),
+    };
+    if (typeof r.id !== "string" || !HEX32.test(r.id))
+      throw new Error("flop: malformed escrow record");
+    if (typeof r.status !== "string" || r.status.length === 0)
+      throw new Error("flop: malformed escrow record");
+    return {
+      id: r.id,
+      funder: account(r.funder),
+      payee: account(r.payee),
+      amount: positiveU128(field("amount"), "escrow amount"),
+      policy,
+      deadline: integer(field("deadline"), "deadline"),
+      createdBlock: integer(field("createdBlock"), "created block"),
+      status: r.status,
+    };
   }
   private async send(
     tx: SubmittableExtrinsic<"promise">,
@@ -244,6 +310,8 @@ export class PolkadotFlopChain implements FlopChain {
         request.deadlineBlocks,
       ),
     );
+    // Read once: a missing txHash must not crash the very error path that reports it.
+    const txHash = result.txHash?.toHex?.() ?? "";
     const events = result.events.filter(
       ({ event }) =>
         event.section === "hasStation" && event.method === "EscrowOpened",
@@ -251,14 +319,15 @@ export class PolkadotFlopChain implements FlopChain {
     if (events.length !== 1)
       throw new FlopTransactionError(
         "flop: finalized open lacks exactly one EscrowOpened event",
-        result.txHash.toHex(),
+        txHash,
       );
-    const id = events[0].event.data[0].toString();
+    // Guard before dereferencing: empty/missing event data must fail the same clean,
+    // txHash-carrying error as a malformed id, not a raw TypeError with no txHash.
+    const data = events[0].event.data as unknown[] | undefined;
+    const datum = Array.isArray(data) ? data[0] : undefined;
+    const id = datum === undefined || datum === null ? "" : String(datum);
     if (!HEX32.test(id))
-      throw new FlopTransactionError(
-        "flop: malformed EscrowOpened id",
-        result.txHash.toHex(),
-      );
+      throw new FlopTransactionError("flop: malformed EscrowOpened id", txHash);
     return id;
   }
   async satisfy(id: string, preimages: readonly string[]): Promise<void> {
@@ -287,18 +356,24 @@ export async function connectFlopRail(
   const api = new ApiPromise({ provider, noInitWarn: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([
-      (async () => {
-        await provider.connect();
-        await api.isReadyOrError;
-      })(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("flop: connection timed out")),
-          20_000,
-        );
-      }),
-    ]);
+    try {
+      await Promise.race([
+        (async () => {
+          await provider.connect();
+          await api.isReadyOrError;
+        })(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("flop: connection timed out")),
+            20_000,
+          );
+        }),
+      ]);
+    } catch (error) {
+      // A refused or blackholed endpoint otherwise surfaces as a bare, empty-message
+      // ErrorEvent — the caller cannot tell that apart from a DNS failure or a timeout.
+      throw wrapped(error, "flop: failed to connect to the FLOP node");
+    }
     const genesis = api.genesisHash.toHex();
     if (config.expectedGenesisHash && genesis !== config.expectedGenesisHash)
       throw new Error("flop: genesis mismatch");
