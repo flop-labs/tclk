@@ -185,6 +185,9 @@ function duration(ref: Reference, anchor: FlopSnapshot): number {
     throw new Error("flop: deadline exceeds block range");
   return blocks;
 }
+// Keep these predicates in sync with the inline validation in PolkadotFlopChain.snapshot()
+// (flop/src/chain.ts) — that block exists so a direct FlopChain consumer, which never calls
+// checkSnapshot, is protected identically. The two are intentionally duplicated, not shared.
 function checkSnapshot(s: FlopSnapshot): void {
   if (
     !HEX32.test(s.genesis) ||

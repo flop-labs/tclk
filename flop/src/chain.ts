@@ -108,7 +108,14 @@ function integer(value: unknown, field: string): number {
 }
 /** A non-`flop:` error is transport/decoder noise; an existing `flop:` error already names
  * the defect precisely and passes through unchanged rather than being buried under a generic
- * wrapper. */
+ * wrapper.
+ *
+ * The `flop:` prefix check is load-bearing control flow, not decoration, in both directions:
+ * connectFlopRail's connection-timeout error carries the prefix specifically so it survives
+ * this helper unchanged instead of being re-labelled as a generic connect failure; conversely,
+ * if a future `flop:` error's message is reworded to drop the prefix, it silently stops being
+ * recognized here and gets buried under this function's generic wrapper message instead of
+ * passing through. Any `flop:` error relies on keeping that prefix for this reason. */
 function wrapped(error: unknown, message: string): Error {
   if (error instanceof Error && error.message.startsWith("flop:")) return error;
   return new Error(message, { cause: error });
@@ -158,6 +165,9 @@ export class PolkadotFlopChain implements FlopChain {
     // Validates the wrapper's own output the same way FlopRail.checkSnapshot does, so a
     // direct FlopChain consumer — which never calls checkSnapshot — cannot be handed a
     // snapshot that claims impossible state (finalized ahead of head, a zero timestamp).
+    // Keep this block's predicates in sync with checkSnapshot (flop/src/rail.ts) — the two
+    // are intentionally duplicated rather than shared, so a change to one must be mirrored
+    // in the other or they will silently drift apart.
     if (
       !HEX32.test(snapshot.genesis) ||
       !HEX32.test(snapshot.hash) ||
@@ -279,6 +289,10 @@ export class PolkadotFlopChain implements FlopChain {
     };
     if (typeof r.id !== "string" || !HEX32.test(r.id))
       throw new Error("flop: malformed escrow record");
+    // Deliberately only checks shape (non-empty string), not membership in the known status
+    // set: an unrecognized status string is not rejected here as "malformed" — like the policy
+    // leaf above, it is left to fail the exact comparison against an expected status downstream
+    // instead. "Malformed" and "unexpected" are intentionally not distinguished at this point.
     if (typeof r.status !== "string" || r.status.length === 0)
       throw new Error("flop: malformed escrow record");
     return {
