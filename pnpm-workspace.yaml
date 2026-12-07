@@ -12,3 +12,16 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+
+# Security floors for transitive dependencies: the lockfile pinned releases
+# with published advisories, and no direct dependency range forces them up.
+overrides:
+  cross-spawn: ^7.1.1
+  proxy-addr: ^2.0.8
+  body-parser: ^2.4.0
+  qs: ^6.16.1
+  fast-uri: ^3.1.9
+  hono: ^4.13.16
+  "@hono/node-server": ^2.1.6
+  ip-address: ^10.7.4
+  ws: ^8.23.0
