@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-flop`: `FlopRail.verifyLock` and `FlopRail.claim` now check the
+  already-finalized head height (`snapshot.number`) in addition to the lagging in-block
+  `aleph.lastFinalized()` height (`snapshot.finalizedNumber`) against `escrow.deadline`,
+  preventing false-positive lock verification and preimage-leaking `satisfyEscrow`
+  submissions after the deadline block has already finalized.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

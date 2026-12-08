@@ -110,8 +110,8 @@ ceil((refundAfterMs - A) / blockTimeMs) + refundMarginBlocks
 The pallet sets its absolute deadline to **inclusion block + timeout**. Verification
 checks that exact height and that inclusion happened within `refundMarginBlocks`
 of the anchor. It requires an open escrow before `claimByMs`, the expected parties,
-amount, two-leaf policy, chain identity and a runtime finality prefix below the
-deadline. It fails closed on RPC errors and malformed, stale or mismatched data.
+amount, two-leaf policy, chain identity, and both the finalized head height and runtime
+finality prefix strictly below the deadline. It fails closed on RPC errors and malformed, stale or mismatched data.
 
 **The chain enforces block heights, not Unix milliseconds.** The conversion is a
 nominal schedule plus a margin, not a promise of wall-clock expiry. A stall can
