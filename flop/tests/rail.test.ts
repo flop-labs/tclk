@@ -531,3 +531,23 @@ describe("pending reference validation", () => {
     expect(chain.claims).toBe(0);
   });
 });
+
+describe("finalized head deadline boundary", () => {
+  it("refuses verifyLock and claim without broadcasting preimage once finalized head reaches escrow.deadline", async () => {
+    const { chain, rail, t } = setup();
+    const ref = await rail.lock(t);
+    // Blocks arrive faster than nominal blockTimeMs: finalized head reaches escrow.deadline (191)
+    // while in-block aleph.lastFinalized() still trails by one block (190) and timestamps remain
+    // strictly inside claimByMs / refundAfterMs.
+    chain.head.number = chain.held!.deadline;
+    chain.head.finalizedNumber = chain.held!.deadline - 1;
+    chain.head.timestampMs = t.claimByMs - 1_000;
+    chain.head.hash = h(chain.head.number);
+    chain.history.set(chain.head.hash, structuredClone(chain.head));
+
+    expect(await rail.verifyLock(t, ref)).toBe(false);
+    await expect(rail.claim(ref, secret)).rejects.toThrow("closed");
+    expect(chain.claims).toBe(0);
+    expect(chain.witnesses).toBeUndefined();
+  });
+});
