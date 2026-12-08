@@ -58,9 +58,11 @@ key, so there is nothing for a keyless server to do. It answers with the same
 `{ ok: false, error, hint }` shape the stdio build uses for a missing key — so a client
 branches identically — but the reason is that pre-signing belongs where the key is, and
 the hint names both places it can happen: the stdio build with `TCLK_PAYMENT_KEY` set, or
-client-side with `schnorrAdaptor.preSign` from `@flop-labs/tclk`. Bring the resulting
-`presig` back: `tclk_adaptor_adapt`, `tclk_adaptor_extract` and `tclk_adaptor_verify` take
-public inputs only and work here normally.
+client-side with `schnorrAdaptor.preSign` from `@flop-labs/tclk`. `tclk_adaptor_extract`
+and `tclk_adaptor_verify` take public inputs only and work here normally;
+`tclk_adaptor_adapt` takes the payee's secret PTLC witness scalar (`witness`) and runs
+statelessly here with no logging (like `tclk_verify_secret`), but should be run client-side
+or in the stdio build when pre-reveal witness secrecy from a shared host matters.
 
 **`tclk_accept_offer` still mints, and that is fine.** It generates the hash preimage or
 point witness, returns it to you in the same reply that mints it, and stores it nowhere —
@@ -72,8 +74,10 @@ would be holding custody by another name. Cloudflare observability is on, and wh
 collects is request metadata for one path with no query string.
 
 Everything else — the frame builders, `tclk_decode`, `tclk_apply_transcript`,
-`tclk_verify_secret`, the three public-input adaptor tools, `tclk_read_room`,
-`tclk_whoami` — runs here exactly as it does over stdio. `tclk_whoami` reports `null` for
+`tclk_verify_secret`, the other adaptor tools (`tclk_adaptor_extract` and
+`tclk_adaptor_verify` take public inputs only; `tclk_adaptor_adapt` takes the payee's
+secret witness statelessly), `tclk_read_room`, `tclk_whoami` — runs here exactly as it
+does over stdio. `tclk_whoami` reports `null` for
 both identities; its `notes` still name the two environment variables, which is the stdio
 build's text and is worth reading as "these exist, elsewhere".
 
