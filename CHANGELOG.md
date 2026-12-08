@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `@flop-labs/tclk-mcp` (hosted Worker): stopped describing `tclk_adaptor_adapt` as taking
+  public inputs only in `tools/list`, the `tclk_adaptor_presign` refusal hint, and
+  `mcp/worker/README.md`. Only `tclk_adaptor_extract` and `tclk_adaptor_verify` take public
+  inputs only; `tclk_adaptor_adapt` accepts the payee's secret PTLC witness scalar and now
+  explicitly warns callers to run it locally or over stdio for pre-reveal secrecy.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

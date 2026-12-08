@@ -312,6 +312,14 @@ describe("no custody", () => {
     // Not the stdio build's "set TCLK_PAYMENT_KEY in this server's environment".
     expect(refused.value.hint).not.toContain("set TCLK_PAYMENT_KEY");
     expect(refused.value.hint).toContain("tclk_adaptor_adapt");
+    expect(refused.value.hint).toContain("secret witness");
+    expect(refused.value.hint).not.toContain("tclk_adaptor_adapt, tclk_adaptor_extract and tclk_adaptor_verify take public inputs only");
+
+    // tools/list must also distinguish public-input tools (extract, verify) from adapt.
+    const list = await rpc("tools/list");
+    const presignTool = list.body.result.tools.find((t: { name: string }) => t.name === "tclk_adaptor_presign");
+    expect(presignTool.description).toContain("secret witness");
+    expect(presignTool.description).not.toContain("adapt, extract, verify) take public inputs only");
   });
 
   it("the public-input adaptor tools still work", async () => {

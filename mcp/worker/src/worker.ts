@@ -64,7 +64,8 @@
 // error text. See the catch at the end of `handleRequest` for where that would otherwise be
 // tempting: a `tclk_decode` failure can quote the line it was given, and a reveal line
 // contains a preimage. Everything else — the frame builders, decode, apply_transcript,
-// verify_secret, the adaptor adapt/extract/verify wrappers, read_room, whoami — runs here
+// verify_secret, the adaptor adapt (takes the payee's secret witness in transit, like
+// verify_secret), extract and verify wrappers, read_room, whoami — runs here
 // exactly as it does over stdio.
 //
 // ── Runtime notes ────────────────────────────────────────────────────────────────────
@@ -165,8 +166,9 @@ const WORKER_DESCRIPTIONS: Record<string, string> = {
     "PTLC: pre-sign a rail claim message under a point statement. NOT AVAILABLE on this " +
     "hosted server, which holds no payment key and will not take one as an argument — " +
     "pre-signing is done with your own key, in the stdio build or client-side. Calling it " +
-    "returns that as a structured error. The other three adaptor tools (adapt, extract, " +
-    "verify) take public inputs only and work here normally.",
+    "returns that as a structured error. tclk_adaptor_extract and tclk_adaptor_verify " +
+    "take public inputs only and work here normally; tclk_adaptor_adapt takes the payee's " +
+    "secret witness scalar, so run it locally or in the stdio build to keep pre-reveal secrecy.",
 };
 
 /**
@@ -348,9 +350,11 @@ function presignRefusal(): unknown {
       "serves many callers, and a payment key here would let its operator complete " +
       "adaptor signatures on their deals. Pre-sign where the key is: run the stdio server " +
       "(`npx @flop-labs/tclk-mcp`) with TCLK_PAYMENT_KEY set, or do it client-side with " +
-      "`schnorrAdaptor.preSign` from @flop-labs/tclk. Then bring the resulting `presig` " +
-      "back here: tclk_adaptor_adapt, tclk_adaptor_extract and tclk_adaptor_verify take " +
-      "public inputs only and work on this server.",
+      "`schnorrAdaptor.preSign` from @flop-labs/tclk. tclk_adaptor_extract and " +
+      "tclk_adaptor_verify take public inputs only and work on this server; " +
+      "tclk_adaptor_adapt takes the payee's secret witness scalar and runs statelessly " +
+      "here, but run it client-side (`schnorrAdaptor.adapt`) or in the stdio build to " +
+      "keep pre-reveal witness secrecy from a shared host.",
   };
 }
 
