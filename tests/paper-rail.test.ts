@@ -68,6 +68,35 @@ function railAt(now = T0) {
 }
 
 describe("paper rail — the predicates a real rail must enforce", () => {
+  it("a claim whose write lands after refundAfterMs does not defeat the refund", async () => {
+    // The deadline binds when the write lands, not when the pre-check ran: a slow
+    // venue write can cross refundAfterMs, and a "claimed" record recorded then
+    // would block the payer's refund, which opened at the deadline.
+    let clock = REFUND_AFTER - 1_000;
+    const inner = new MemoryNoteStore();
+    let slowClaimWrite = false;
+    const notes = {
+      get: (ns: string, key: string) => inner.get(ns, key),
+      set: async (ns: string, key: string, value: string, condition?: { ifAbsent: true } | { if: string }) => {
+        if (slowClaimWrite && value.includes(" claimed ")) {
+          slowClaimWrite = false;
+          clock = REFUND_AFTER + 1_000; // the write lands after the deadline
+        }
+        return inner.set(ns, key, value, condition);
+      },
+    };
+    const rail = new PaperRail(notes, () => clock);
+    const deal = terms();
+    const ref = await rail.lock(deal.terms);
+
+    slowClaimWrite = true;
+    await expect(rail.claim(ref, deal.secret)).rejects.toThrow(/claim after refundAfterMs/);
+    expect((await rail.read(ref))?.status).toBe("locked");
+
+    await rail.refund(ref);
+    expect((await rail.read(ref))?.status).toBe("refunded");
+  });
+
   it("locks once, then claims with a secret that opens the statement", async () => {
     const { rail, notes } = railAt();
     const deal = terms();

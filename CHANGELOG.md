@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `PaperRail.claim` now re-checks the deadline after its write lands and rolls the
+  record back to `locked` if the write crossed `refundAfterMs`, so a slow venue
+  write cannot record a claim that defeats the payer's refund.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

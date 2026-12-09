@@ -144,7 +144,21 @@ export class PaperRail implements SettlementRail {
     if (!verifySecret(record.lock, record.statement, secret)) {
       throw new Error("tclk: secret does not open the statement");
     }
-    await this.advance(ref, current, { ...record, status: "claimed", secret });
+    const claimed: PaperRecord = { ...record, status: "claimed", secret };
+    await this.advance(ref, current, claimed);
+    // The deadline binds when the write lands, not when the check ran: advance()
+    // awaits the venue, and a slow write can land at or after refundAfterMs,
+    // where the payer's refund right has already opened. A claim recorded then
+    // would defeat that refund (refund() refuses a claimed record). Re-check
+    // after the write and roll the record back to locked if the window closed
+    // under us. The rollback is the same CAS advance used; if a stranger changed
+    // the record in between, the CAS simply loses and the throw still reports
+    // the late claim honestly.
+    if (this.clock() >= record.refundAfterMs) {
+      const { ns, key } = paperNote(ref);
+      await this.notes.set(ns, key, current, { if: encodePaperRecord(claimed) });
+      throw new Error("tclk: claim after refundAfterMs");
+    }
   }
 
   async refund(ref: string): Promise<void> {
