@@ -97,9 +97,24 @@ export function splitSecret(preimage: string, parts: number): string[] {
   return shares.map(u8aToHex);
 }
 
+/**
+ * A share listed twice is a collection error — one holder's share pasted in
+ * place of another's — never a valid n-of-n input: split shares are distinct
+ * random values. Combining anyway returns a plausible-looking wrong secret
+ * (XOR cancels the duplicate; addition double-counts it) and the failure
+ * surfaces later as "secret does not open the statement", which cannot tell
+ * the panel which share is wrong. Name the mistake at the boundary.
+ */
+function requireDistinctShares(shares: readonly string[]): void {
+  if (new Set(shares).size !== shares.length) {
+    throw new Error("tclk: duplicate share — each holder's share must appear exactly once");
+  }
+}
+
 /** Recombine XOR shares into the preimage. Order does not matter. */
 export function combineSecret(shares: readonly string[]): string {
   requireParts(shares.length);
+  requireDistinctShares(shares);
   const out = new Uint8Array(32);
   for (const share of shares) {
     const bytes = requireSecret(share, "share");
@@ -145,6 +160,7 @@ export function splitWitness(witness: string, parts: number): string[] {
 /** Recombine additive shares into the witness: `Σ yᵢ mod n`. Order does not matter. */
 export function combineWitness(shares: readonly string[]): string {
   requireParts(shares.length);
+  requireDistinctShares(shares);
   let sum = 0n;
   for (const share of shares) sum = (sum + scalar(share, "share")) % SECP256K1_N;
   if (sum === 0n) throw new Error("tclk: shares sum to zero, which is not a valid witness");

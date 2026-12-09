@@ -114,6 +114,24 @@ describe("unanimous panels — splitting the secret", () => {
     expect(() => combineWitness([lock.preimage, "0x" + "00".repeat(32)])).toThrow(/scalar/);
   });
 
+  it("rejects a duplicated share instead of recombining to a wrong secret", () => {
+    // One holder's share pasted twice (and another's missing) is the realistic
+    // panel collection error. XOR cancels the duplicate and addition
+    // double-counts it, so combining anyway returns a plausible-looking wrong
+    // secret whose failure later reads as "does not open the statement" —
+    // naming nothing. Split shares are distinct random values, so a duplicate
+    // is malformed input and is refused at the boundary.
+    const lock = generateHashLock();
+    const shares = splitSecret(lock.preimage, 3);
+    expect(() => combineSecret([shares[0], shares[1], shares[0]])).toThrow(/duplicate share/);
+
+    const ptlc = generatePointLock();
+    const witnessShares = splitWitness(ptlc.witness, 3);
+    expect(() => combineWitness([witnessShares[0], witnessShares[0], witnessShares[2]])).toThrow(
+      /duplicate share/,
+    );
+  });
+
   it("produces shares that are each a usable scalar", () => {
     // A share landing on zero would be an invalid scalar and would leak that a share is
     // the identity; the splitter resamples rather than emitting one.
