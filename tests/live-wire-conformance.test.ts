@@ -213,13 +213,39 @@ describe("live-wire conformance gaps", () => {
       nonce: "0123456789abcdef",
     }, NOW);
     expect(heartbeat.ok).toBe(true);
-    expect(heartbeat.state).toBe(state);
+    // No transition: status and every contract field carry over; the only addition
+    // is the honoured-nonce bookkeeping replay rejection needs.
+    expect(heartbeat.state.status).toBe(state.status);
+    expect(heartbeat.state.contract).toBe(state.contract);
+    expect(heartbeat.state.statement).toBe(state.statement);
     expect(applyFrame(state, {
       type: "heartbeat",
       from: "did:key:z6Mk" + "h".repeat(44),
       contract: state.contract!,
       nonce: "fedcba9876543210",
     }, NOW).reason).toMatch(/non-party/);
+  });
+
+  it("rejects a replayed heartbeat instead of reporting fresh liveness", () => {
+    // SPEC §2: a replayed frame is a no-op rejection. A heartbeat is a liveness
+    // signal (§3.6), so honouring the same (from, nonce) twice lets a buried
+    // signed URL be replayed as proof the party is still there.
+    const { state } = accepted();
+    const beat = {
+      type: "heartbeat" as const,
+      from: PAYER,
+      contract: state.contract!,
+      nonce: "0123456789abcdef",
+    };
+    const first = applyFrame(state, beat, NOW);
+    expect(first.ok).toBe(true);
+    const replay = applyFrame(first.state, beat, NOW + 60_000);
+    expect(replay.ok).toBe(false);
+    expect(replay.reason).toMatch(/replay/);
+    expect(replay.state).toBe(first.state);
+    // A fresh nonce from the same party is a new keepalive, not a replay.
+    const fresh = applyFrame(first.state, { ...beat, nonce: "fedcba9876543210" }, NOW + 61_000);
+    expect(fresh.ok).toBe(true);
   });
 
   it("does not accept heartbeat fields disguised as a terminal receipt", () => {

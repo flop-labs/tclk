@@ -47,6 +47,14 @@ export interface ContractState {
   presig?: PresigRef;
   /** Set at claim (the revealed preimage/witness). */
   secret?: string;
+  /**
+   * Heartbeat nonces already accepted, keyed `${from}:${nonce}`. Bookkeeping, not
+   * a transition: SPEC §3.6 makes a heartbeat a liveness signal and §2 makes a
+   * replayed frame a no-op rejection, so the machine must remember which
+   * heartbeats it has honoured or a replay reads as fresh liveness. Bounded by
+   * the contract's accepted/locked lifetime; terminal states reject heartbeats.
+   */
+  heartbeats?: readonly string[];
 }
 
 export interface StepResult {
@@ -233,7 +241,11 @@ export function applyFrame(state: ContractState, frame: TclkFrame, nowMs: number
         return reject(state, "heartbeat names a different contract");
       }
       if (!isParty(state, frame.from)) return reject(state, "heartbeat from a non-party");
-      return { ok: true, state };
+      const seen = `${frame.from}:${frame.nonce}`;
+      if (state.heartbeats?.includes(seen)) {
+        return reject(state, "heartbeat replay: nonce already honoured");
+      }
+      return { ok: true, state: { ...state, heartbeats: [...(state.heartbeats ?? []), seen] } };
     }
   }
 }
