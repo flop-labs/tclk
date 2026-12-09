@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `MemoryRail` now refuses construction under any rail id other than `"memory"`, so the
+  process-local reference rail cannot be selected as a value-bearing rail (such as
+  `flop-htlc`) by code matching on the offer's advertised rail ids.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
