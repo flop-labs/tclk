@@ -76,6 +76,16 @@ export class MemoryRail implements SettlementRail {
   private readonly clock: () => number;
 
   constructor(id: CanonicalRailId = "memory", clock: () => number = Date.now) {
+    // Rail ids are protocol identifiers (SPEC §5 maps each to an implementation):
+    // "memory" is the process-local reference with no durable or external value.
+    // Letting this rail claim a value-bearing id like "flop-htlc" would let code
+    // that selects a rail by the offer's advertised id settle against process
+    // memory while believing value is escrowed on the real rail.
+    if (id !== "memory") {
+      throw new Error(
+        `tclk: MemoryRail is the process-local reference rail and cannot claim rail id "${id}"`,
+      );
+    }
     this.id = id;
     this.clock = clock;
   }

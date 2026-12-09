@@ -437,6 +437,16 @@ describe("tclk MemoryRail (reference rail predicates)", () => {
     return { rail, lock, terms: lockTerms(state), setNow: (t: number) => { now = t; } };
   }
 
+  it("refuses to impersonate a value-bearing rail id", () => {
+    // SPEC §5 maps "memory" to the process-local reference with no durable or
+    // external value. A MemoryRail claiming "flop-htlc" would let rail selection
+    // by advertised id settle against process memory as if value were escrowed.
+    expect(() => new MemoryRail("flop-htlc")).toThrow(/cannot claim rail id/);
+    expect(() => new MemoryRail("btc-htlc")).toThrow(/cannot claim rail id/);
+    expect(new MemoryRail().id).toBe("memory");
+    expect(new MemoryRail("memory").id).toBe("memory");
+  });
+
   it("lock → claim with the right secret, strictly before the refund window", async () => {
     const { rail, lock, terms, setNow } = railFixture();
     const ref = await rail.lock(terms);
