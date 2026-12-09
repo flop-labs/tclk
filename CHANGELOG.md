@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `canonicalMessage` now refuses a room name, nonce or text that cannot round-trip
+  through the venue — a `|`-bearing room, a non-canonical nonce, or unswept text —
+  instead of minting a signing string the stored record could never verify against.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
