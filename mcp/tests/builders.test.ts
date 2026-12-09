@@ -26,6 +26,34 @@ describe("offer and accept", () => {
     expect(offer.dealNote).toMatch(/accept frame/);
   });
 
+  it("refuses to build an offer that has already expired", () => {
+    const now = Date.now();
+    // The machine rejects an accept at/after expiresMs, so this offer could never
+    // open a deal — the builder must refuse instead of returning a dead frame.
+    expect(() =>
+      h.tclk_make_offer({
+        ...HASH_OFFER,
+        claimByMs: now + 3_600_000,
+        refundAfterMs: now + 7_200_000,
+        expiresMs: now - 1_000,
+      }),
+    ).toThrow(/already expired/);
+  });
+
+  it("refuses to build an offer whose refund window is already open", () => {
+    const now = Date.now();
+    // Pre-expiry, so an accept would fold — but no lock can ever follow it, because
+    // the machine refuses a lock once the refund window is open.
+    expect(() =>
+      h.tclk_make_offer({
+        ...HASH_OFFER,
+        claimByMs: now + 3_600_000,
+        refundAfterMs: now - 1_000,
+        expiresMs: now + 600_000,
+      }),
+    ).toThrow(/refund window is already open/);
+  });
+
   it("mints a hash lock on accept and returns the secret exactly once", () => {
     const offer = h.tclk_make_offer(HASH_OFFER);
     const accept = h.tclk_accept_offer({ offer: offer.line, from: PAYEE_DID });

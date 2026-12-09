@@ -8,6 +8,15 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `tclk_make_offer` now refuses an offer whose `expiresMs` has passed, or whose refund
+  window is already open, before building the frame. The state machine rejects an
+  accept at or after `expiresMs` and refuses every lock once the refund window is
+  open, so such an offer could never open a deal; the builder now fails closed at the
+  same deadlines instead of handing back a live-looking frame for a dead deal. This is
+  the offer-side mirror of the accept-side refusal in #265.
+
+### Fixed
+
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
