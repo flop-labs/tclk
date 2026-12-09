@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `decodePaperRecord` now rejects a `claimed` record whose secret does not open the
+  statement, so a forged claim line in the world-writable note namespace reads as
+  absent instead of settled.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

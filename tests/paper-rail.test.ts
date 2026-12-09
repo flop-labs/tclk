@@ -170,19 +170,50 @@ describe("paper rail — reads are anonymous input", () => {
 
   it("round-trips every record shape it emits", () => {
     const statement = "0x" + "ab".repeat(32);
+    const deal = terms();
     for (const record of [
       { status: "locked", lock: "hash", statement, refundAfterMs: REFUND_AFTER },
       { status: "refunded", lock: "point", statement: "0x02" + "7".repeat(64), refundAfterMs: 1 },
       {
         status: "claimed",
         lock: "hash",
-        statement,
+        statement: deal.terms.statement,
         refundAfterMs: REFUND_AFTER,
-        secret: "0x" + "cd".repeat(32),
+        secret: deal.secret,
       },
     ] as const) {
       expect(decodePaperRecord(encodePaperRecord(record))).toEqual(record);
     }
+  });
+
+  it("a claimed record whose secret opens nothing reads as absent", async () => {
+    // claim() verifies the secret before writing "claimed", so a claimed line
+    // whose secret does not open the statement could only be a stranger's forgery
+    // in the world-writable namespace. Decoding it would tell readers a rehearsal
+    // settled when nothing was ever claimed.
+    const { rail, notes } = railAt();
+    const deal = terms();
+    const ref = await rail.lock(deal.terms);
+    const { ns, key } = paperNote(ref);
+    const forged = encodePaperRecord({
+      status: "claimed",
+      lock: "hash",
+      statement: deal.terms.statement,
+      refundAfterMs: REFUND_AFTER,
+      secret: "0x" + "cd".repeat(32),
+    });
+    expect(decodePaperRecord(forged)).toBeNull();
+    await notes.set(ns, key, forged);
+    expect(await rail.read(ref)).toBeNull();
+    // The honest claim still decodes: its secret opens the statement.
+    await notes.set(ns, key, encodePaperRecord({
+      status: "claimed",
+      lock: "hash",
+      statement: deal.terms.statement,
+      refundAfterMs: REFUND_AFTER,
+      secret: deal.secret,
+    }));
+    expect((await rail.read(ref))?.status).toBe("claimed");
   });
 
   it("refuses to advance a record that changed under it", async () => {

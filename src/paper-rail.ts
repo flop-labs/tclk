@@ -82,6 +82,11 @@ export function decodePaperRecord(value: string): PaperRecord | null {
   if (!Number.isSafeInteger(refundAfterMs) || refundAfterMs <= 0) return null;
   if (secret !== undefined && !/^0x[0-9a-f]{64}$/.test(secret)) return null;
   if ((status === "claimed") !== (secret !== undefined)) return null;
+  // A claimed record asserts the secret opened the statement — claim() verifies
+  // before writing one. The note namespace is world-writable, so a stranger can
+  // post a well-formed "claimed" line carrying a secret that opens nothing;
+  // decoding it as claimed would let any reader be told a rehearsal settled.
+  if (status === "claimed" && !verifySecret(lock, statement, secret as string)) return null;
   return { status, lock, statement, refundAfterMs, ...(secret === undefined ? {} : { secret }) };
 }
 
