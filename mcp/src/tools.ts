@@ -143,6 +143,22 @@ export function createHandlers(options: HandlerOptions = {}) {
     // ── Offer / accept ───────────────────────────────────────────────────────
 
     tclk_make_offer(input: MakeOfferInput) {
+      // Refuse before building, mirroring the machine's own deadlines: an accept at
+      // or after `expiresMs` can never fold, and once the refund window is open no
+      // lock can ever follow an accept. Either way the frame built below could never
+      // open a deal, and returning it would hand the caller a live-looking offer
+      // line for a deal that is already dead. (`claimByMs` is not checked: a late
+      // reveal still folds to `claimed`, per SPEC §3.4.)
+      const nowMs = Date.now();
+      if (nowMs >= input.expiresMs) {
+        fail(`offer has already expired: expiresMs ${input.expiresMs} is not after now (${nowMs})`);
+      }
+      if (nowMs >= input.refundAfterMs) {
+        fail(
+          `the refund window is already open: refundAfterMs ${input.refundAfterMs} is not ` +
+            `after now (${nowMs}), so no lock could follow an accept`,
+        );
+      }
       const frame = makeOffer(input);
       return {
         ...built(frame),
