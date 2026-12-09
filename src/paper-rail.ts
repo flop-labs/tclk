@@ -127,6 +127,23 @@ export class PaperRail implements SettlementRail {
   }
 
   async verifyLock(terms: LockTerms, ref: string): Promise<boolean> {
+    // A fail-closed boolean query (the interface's own words): malformed terms or
+    // a malformed ref are a mismatch, never an exception. Dereferencing first made
+    // verifyLock(null, ref) throw a TypeError and a non-contract ref throw out of
+    // paperNote — both crash a polling loop that a false would have answered. A
+    // transport failure from notes.get still throws: that is an outage, not a
+    // negative answer.
+    if (!terms || typeof terms !== "object") return false;
+    if (
+      typeof terms.contract !== "string" ||
+      typeof terms.lock !== "string" ||
+      typeof terms.statement !== "string" ||
+      typeof terms.refundAfterMs !== "number" ||
+      !Number.isFinite(terms.refundAfterMs)
+    ) {
+      return false;
+    }
+    if (typeof ref !== "string" || !CONTRACT_ID.test(ref)) return false;
     if (ref !== terms.contract) return false;
     const record = await this.read(ref);
     return (
