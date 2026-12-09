@@ -122,6 +122,20 @@ describe("paper rail — the predicates a real rail must enforce", () => {
 });
 
 describe("paper rail — reads are anonymous input", () => {
+  it("verifyLock answers false, not throw, for malformed terms or ref", async () => {
+    // The interface promises a fail-closed boolean query; null terms used to throw
+    // a TypeError and a non-contract ref threw out of paperNote.
+    const { rail } = railAt();
+    const deal = terms();
+    const ref = await rail.lock(deal.terms);
+    expect(await rail.verifyLock(null as never, ref)).toBe(false);
+    expect(await rail.verifyLock(undefined as never, ref)).toBe(false);
+    expect(await rail.verifyLock({} as never, ref)).toBe(false);
+    expect(await rail.verifyLock(deal.terms, "not-a-contract")).toBe(false);
+    expect(await rail.verifyLock(deal.terms, 42 as never)).toBe(false);
+    expect(await rail.verifyLock(deal.terms, ref)).toBe(true);
+  });
+
   it("verifyLock is fail-closed on a mismatched ref and on tampered terms", async () => {
     const { rail } = railAt();
     const deal = terms();
