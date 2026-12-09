@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `isTclkLine` now answers `false` for a non-string candidate instead of throwing, so
+  scanning anonymous lines with the sniffing predicate cannot crash on a null or
+  numeric value.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

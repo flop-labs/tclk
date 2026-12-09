@@ -456,7 +456,9 @@ export function makeAccept(
 
 /** True iff a room-message text is a tclk/1 frame line. */
 export function isTclkLine(text: string): boolean {
-  return text.startsWith(TCLK_PREFIX);
+  // A sniffing predicate over anonymous lines: a non-string candidate is simply
+  // not a tclk line. Throwing here would crash the scan this exists to make safe.
+  return typeof text === "string" && text.startsWith(TCLK_PREFIX);
 }
 
 /** Encode a frame to its room-message line. Validates, and enforces the venue caps. */
