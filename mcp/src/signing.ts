@@ -42,9 +42,38 @@ export function sweep(text: string): string {
   return text.replace(INVISIBLE, " ").trim();
 }
 
-/** The string an Ed25519 room-message signature covers, UTF-8. */
+const ROOM_NAME = /^[a-z0-9][a-z0-9_-]{0,47}$/;
+const CANONICAL_NONCE = /^(?:0|[1-9][0-9]{0,18})$/;
+
+/**
+ * The string an Ed25519 room-message signature covers, UTF-8.
+ *
+ * The format parses one way only because the room cannot contain `|` and the
+ * nonce is canonical decimal — properties the venue's grammar guarantees for
+ * records it stores, but not for arguments a caller hands this helper. A room
+ * with a `|` makes two different (room, nonce, text) triples sign the same
+ * string; a leading-zero or unsafe-integer nonce spells a number the venue
+ * stores differently, so the signature can never verify against the stored
+ * record; unswept text signs bytes the venue rewrites before storing. All
+ * three are refused here, where the string is minted, rather than discovered
+ * as a venue 403 or an unverifiable transcript record later.
+ */
 export function canonicalMessage(room: string, nonce: number | string, sweptText: string): string {
-  return `${room}|${nonce}|${sweptText}`;
+  if (typeof room !== "string" || !ROOM_NAME.test(room)) {
+    throw new Error(`tclk-mcp: bad room name ${JSON.stringify(room)}: expected /${ROOM_NAME.source}/`);
+  }
+  const nonceText = typeof nonce === "number" ? String(nonce) : nonce;
+  if (
+    typeof nonceText !== "string" ||
+    !CANONICAL_NONCE.test(nonceText) ||
+    (typeof nonce === "number" && !Number.isSafeInteger(nonce))
+  ) {
+    throw new Error("tclk-mcp: nonce must be a non-negative safe integer or canonical decimal text");
+  }
+  if (typeof sweptText !== "string" || sweptText === "" || sweptText !== sweep(sweptText)) {
+    throw new Error("tclk-mcp: text must be the swept single line the venue will store");
+  }
+  return `${room}|${nonceText}|${sweptText}`;
 }
 
 let lastNonce = 0;

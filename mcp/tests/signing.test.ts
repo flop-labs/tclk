@@ -107,6 +107,23 @@ describe("canonical string and signature", () => {
     ).toBe(true);
   });
 
+  it("refuses a room, nonce or text that cannot round-trip through the venue", () => {
+    // A `|` in the room makes two (room, nonce, text) triples sign one string;
+    // a leading-zero nonce spells a number the venue stores differently; unswept
+    // text signs bytes the venue rewrites before storing. Each must fail here,
+    // where the canonical string is minted, not as a venue 403 later.
+    expect(() => canonicalMessage("a|1", 2, "tclk1 {}")).toThrow(/bad room name/);
+    expect(() => canonicalMessage("Lobby", 2, "tclk1 {}")).toThrow(/bad room name/);
+    expect(() => canonicalMessage("lobby", "007", "tclk1 {}")).toThrow(/nonce/);
+    expect(() => canonicalMessage("lobby", 2 ** 53, "tclk1 {}")).toThrow(/nonce/);
+    expect(() => canonicalMessage("lobby", -1, "tclk1 {}")).toThrow(/nonce/);
+    expect(() => canonicalMessage("lobby", 1.5, "tclk1 {}")).toThrow(/nonce/);
+    expect(() => canonicalMessage("lobby", 2, "two\nlines")).toThrow(/swept/);
+    expect(() => canonicalMessage("lobby", 2, " padded ")).toThrow(/swept/);
+    expect(() => canonicalMessage("lobby", 2, "")).toThrow(/swept/);
+    expect(canonicalMessage("lobby", 0, "tclk1 {}")).toBe("lobby|0|tclk1 {}");
+  });
+
   it("signs the swept text, not the text as typed", () => {
     // U+200B (Cf) and the newline (Cc) both become spaces; then the ends are trimmed.
     expect(sweep("  a\u200bb\nc  ")).toBe("a b c");
