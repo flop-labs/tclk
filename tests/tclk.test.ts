@@ -36,6 +36,7 @@ import {
   tclkStatusToA2A,
   tclkStatusToAcpPhase,
   tryDecodeFrame,
+  isTclkLine,
   validateDeadlines,
   verifyHashPreimage,
   verifyPointWitness,
@@ -128,6 +129,16 @@ describe("tclk frames — wire codec", () => {
       ref: "escrow-42",
       presig: { nonce: "0x02" + "22".repeat(32), s: "0xabc" },
     })).toThrow(/presig\.s/);
+  });
+
+  it("isTclkLine answers false, not throw, for a non-string candidate", () => {
+    // The sniffing predicate exists to scan anonymous lines safely; a non-string
+    // candidate (a null note value, a number) is not a tclk line, not a crash.
+    expect(isTclkLine(null as never)).toBe(false);
+    expect(isTclkLine(undefined as never)).toBe(false);
+    expect(isTclkLine(42 as never)).toBe(false);
+    expect(isTclkLine("hello")).toBe(false);
+    expect(isTclkLine(encodeFrame(baseOffer()))).toBe(true);
   });
 
   it("tryDecodeFrame skips foreign and hostile lines instead of throwing", () => {
