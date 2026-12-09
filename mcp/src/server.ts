@@ -48,6 +48,15 @@ const presig = z.object({
   s: z.string().describe("Scalar, 0x-hex."),
 });
 
+/** A tool's argument object: strict, so an argument the schema does not name is
+ * refused instead of silently stripped. Zod objects strip unknown keys by default,
+ * which turns a caller's typo (`ful` for `full`) into a different, weaker call that
+ * still succeeds — on the money path a misspelled argument must fail closed, and
+ * the advertised JSON schema already promises `additionalProperties: false`. */
+function toolArgs<T extends z.ZodRawShape>(shape: T) {
+  return z.object(shape).strict();
+}
+
 function ok(value: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
 }
@@ -89,7 +98,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "Build a tclk/1 offer frame and its room line. The contract id does not exist " +
         "yet — the accept frame fixes it.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         from: did,
         role: z.enum(["payer", "payee"]).describe("Which side you take."),
         amount: z.string().describe("Decimal integer string, rail-native minimal units."),
@@ -102,7 +111,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         paymentKey: z.string().optional().describe("33-byte SEC1 hex; required for point locks."),
         job: job.optional(),
         nonce: z.string().optional().describe("Hex; minted if omitted."),
-      },
+      }),
     },
     (args) => run(() => h.tclk_make_offer(args)),
   );
@@ -115,7 +124,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "the accept frame, the contract id, the deal room, the state-note path and the " +
         "secret. The secret is returned once and never stored — keep it private until reveal.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         offer: line.describe("The offer's `tclk1 …` line."),
         from: did.describe("Your identity; must differ from the offer's `from`."),
         paymentKey: z
@@ -123,7 +132,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
           .optional()
           .describe("Your 33-byte SEC1 hex key; required for point locks (or set TCLK_PAYMENT_KEY)."),
         nonce: z.string().optional(),
-      },
+      }),
     },
     (args) => run(() => h.tclk_accept_offer(args)),
   );
@@ -133,13 +142,13 @@ export function createServer(options: HandlerOptions = {}): McpServer {
     {
       description: "Build the payer's lock frame naming the rail and its reference.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         from: did,
         contract,
         rail: z.string().describe("One of the rails the offer listed."),
         ref: z.string().describe("Rail-specific reference (escrow id, txid, payment id)."),
         presig: presig.optional().describe("PTLC: the payer's adaptor pre-signature."),
-      },
+      }),
     },
     (args) => run(() => h.tclk_make_lock(args)),
   );
@@ -151,12 +160,12 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "Build the payee's reveal frame, bound to the preceding lock's rail reference. " +
         "Posting this publishes the secret.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         from: did,
         contract,
         ref: z.string().describe("Rail reference from the lock frame."),
         secret: z.string().describe("32-byte preimage or witness, 0x-hex."),
-      },
+      }),
     },
     (args) => run(() => h.tclk_make_reveal(args)),
   );
@@ -168,12 +177,12 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "Build the payer's refund frame bound to the preceding lock's rail reference " +
         "(valid only once refundAfterMs has passed).",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         from: did,
         contract,
         ref: z.string().describe("Rail reference from the lock frame."),
         reason: z.string().optional(),
-      },
+      }),
     },
     (args) => run(() => h.tclk_make_refund(args)),
   );
@@ -183,7 +192,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
     {
       description: "Build a cancel frame (valid while proposed or accepted).",
       annotations: READS,
-      inputSchema: { from: did, contract, reason: z.string().optional() },
+      inputSchema: toolArgs({ from: did, contract, reason: z.string().optional() }),
     },
     (args) => run(() => h.tclk_make_cancel(args)),
   );
@@ -193,13 +202,13 @@ export function createServer(options: HandlerOptions = {}): McpServer {
     {
       description: "Build a post-terminal receipt frame acknowledging the outcome.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         from: did,
         contract,
         outcome: z.enum(["claimed", "refunded", "cancelled"]),
         rail: z.string().optional(),
         ref: z.string().optional(),
-      },
+      }),
     },
     (args) => run(() => h.tclk_make_receipt(args)),
   );
@@ -211,12 +220,12 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "Build a signed liveness frame for an accepted or locked contract. It does not " +
         "change contract state and must not be substituted with a receipt.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         from: did,
         contract,
         nonce: z.string().optional().describe("Hex; minted if omitted."),
         note: z.string().optional().describe("Optional non-authoritative liveness note."),
-      },
+      }),
     },
     (args) => run(() => h.tclk_make_heartbeat(args)),
   );
@@ -228,7 +237,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "Decode one room line into a tclk/1 frame, or answer with why it is not one. " +
         "Room text is anonymous input — decode before you believe it.",
       annotations: READS,
-      inputSchema: { line },
+      inputSchema: toolArgs({ line }),
     },
     (args) => run(() => h.tclk_decode(args)),
   );
@@ -242,9 +251,9 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "and each frame uses its own venue timestamp. Reports only WHETHER a secret was " +
         "revealed, never its value.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         records: z.array(transcriptRecord).describe("Complete room records, oldest first."),
-      },
+      }),
     },
     (args) => run(() => h.tclk_apply_transcript(args)),
   );
@@ -254,11 +263,11 @@ export function createServer(options: HandlerOptions = {}): McpServer {
     {
       description: "Check a revealed secret against a statement for either lock kind.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         lock: z.enum(["hash", "point"]),
         statement: z.string(),
         secret: z.string(),
-      },
+      }),
     },
     (args) => run(() => h.tclk_verify_secret(args)),
   );
@@ -270,10 +279,10 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "PTLC: pre-sign a rail claim message under a point statement, using this " +
         "server's TCLK_PAYMENT_KEY. Unaudited reference crypto — not for mainnet value.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         msg: z.string().describe("The rail's claim message, 0x-hex."),
         statement: z.string().describe("33-byte SEC1 point T, 0x-hex."),
-      },
+      }),
     },
     (args) => run(() => h.tclk_adaptor_presign(args)),
   );
@@ -283,7 +292,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
     {
       description: "Complete a pre-signature with the witness into a full signature.",
       annotations: READS,
-      inputSchema: { presig, witness: z.string().describe("Scalar t, 0x-hex.") },
+      inputSchema: toolArgs({ presig, witness: z.string().describe("Scalar t, 0x-hex.") }),
     },
     (args) => run(() => h.tclk_adaptor_adapt(args)),
   );
@@ -295,7 +304,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "Extract the witness t = s − ŝ from a pre-signature and its completed signature — " +
         "the PTLC linkage that opens the point lock.",
       annotations: READS,
-      inputSchema: { presig, signature: presig },
+      inputSchema: toolArgs({ presig, signature: presig }),
     },
     (args) => run(() => h.tclk_adaptor_extract(args)),
   );
@@ -307,13 +316,13 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "Verify a pre-signature (pass `presig` and `statement`) or a completed signature " +
         "(pass `signature`). Public inputs only.",
       annotations: READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         publicKey: z.string().describe("33-byte SEC1 hex signer key."),
         msg: z.string().describe("0x-hex message."),
         statement: z.string().optional(),
         presig: presig.optional(),
         signature: presig.optional(),
-      },
+      }),
     },
     (args) => run(() => h.tclk_adaptor_verify(args)),
   );
@@ -327,7 +336,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "TECHNOCORE_SIGNING_KEY. With neither, the reply is the signing challenge: the " +
         "exact canonical string and a usable nonce.",
       annotations: WRITES,
-      inputSchema: {
+      inputSchema: toolArgs({
         room,
         line,
         did: did.optional(),
@@ -339,7 +348,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
           ])
           .optional()
           .describe("Signed-lane nonce; safe integer or 1-19 decimal digit string."),
-      },
+      }),
     },
     (args) => run(() => h.tclk_post_frame(args)),
   );
@@ -354,11 +363,11 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "A window read whose venue returns a malformed envelope sets that message aside " +
         "in `malformed` (with its seq and reason) rather than failing the whole read.",
       annotations: NETWORK_READS,
-      inputSchema: {
+      inputSchema: toolArgs({
         room,
         since: z.number().int().optional().describe("The last seq you saw; window reads only."),
         full: z.boolean().optional().describe("Read the retained JSONL export instead of the tail window."),
-      },
+      }),
     },
     (args) => run(() => h.tclk_read_room(args)),
   );
@@ -370,7 +379,7 @@ export function createServer(options: HandlerOptions = {}): McpServer {
         "Report this server's public identities: the did:key it posts under and its " +
         "secp256k1 payment public key. Never returns key material.",
       annotations: READS,
-      inputSchema: {},
+      inputSchema: toolArgs({}),
     },
     () => run(() => h.tclk_whoami()),
   );

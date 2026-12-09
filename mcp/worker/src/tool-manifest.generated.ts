@@ -834,6 +834,7 @@ export const TOOLS: readonly ManifestTool[] = [
     "inputSchema": {
       "type": "object",
       "properties": {},
+      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "annotations": {

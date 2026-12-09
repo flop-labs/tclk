@@ -66,6 +66,31 @@ describe("createServer", () => {
     await client.close();
   });
 
+  it("refuses unknown top-level arguments instead of silently stripping them", async () => {
+    const client = await connect();
+
+    // A typo'd argument must fail closed: stripping `ful` would silently downgrade
+    // a full export to a bounded window read that still looks successful.
+    const typo = await client.callTool({
+      name: "tclk_read_room",
+      arguments: { room: "lobby", ful: true },
+    });
+    expect(typo.isError).toBe(true);
+    expect((typo.content as { text: string }[])[0].text).toMatch(/ful/);
+
+    const bogus = await client.callTool({
+      name: "tclk_decode",
+      arguments: { line: "tclk1 {}", bogus: 1 },
+    });
+    expect(bogus.isError).toBe(true);
+    expect((bogus.content as { text: string }[])[0].text).toMatch(/bogus/);
+
+    const whoami = await client.callTool({ name: "tclk_whoami", arguments: { bogus: 1 } });
+    expect(whoami.isError).toBe(true);
+
+    await client.close();
+  });
+
   it("validates tclk_post_frame nonce: accepts safe int or 1-19 digit string, rejects unsafe numbers and malformed strings", async () => {
     const client = await connect();
 

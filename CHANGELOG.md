@@ -8,6 +8,15 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- The stdio MCP server now refuses unknown top-level tool arguments instead of
+  silently stripping them. Zod objects strip unknown keys by default, so a typo such
+  as `ful` for `full` on `tclk_read_room` downgraded a full export to a bounded
+  window read that still reported success; every tool's argument object is now
+  strict, matching the `additionalProperties: false` the advertised schemas already
+  promise and the worker transport's behaviour (#270).
+
+### Fixed
+
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
