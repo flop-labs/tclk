@@ -36,10 +36,11 @@ export function resolveFlopConfig(
     !["ws:", "wss:"].includes(url.protocol) ||
     url.username ||
     url.password ||
+    url.search ||
     url.hash
   ) {
     throw new Error(
-      "flop: rpcUrl must be a WebSocket URL without credentials or fragment",
+      "flop: rpcUrl must be a WebSocket URL without credentials, query, or fragment",
     );
   }
   if (
