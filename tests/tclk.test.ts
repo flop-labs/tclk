@@ -280,6 +280,32 @@ describe("tclk state machine", () => {
     expect(contradictoryReceipt.state).toBe(claimed.state);
   });
 
+  it("rejects a replayed receipt while still accepting the other party's acknowledgment", () => {
+    const { lock, state } = accepted();
+    const locked = applyFrame(state, {
+      type: "lock", from: PAYER_DID, contract: state.contract!, rail: "flop-htlc", ref: "escrow-42",
+    }, T0 + 1);
+    const claimed = applyFrame(locked.state, {
+      type: "reveal", from: PAYEE_DID, contract: state.contract!, ref: "escrow-42",
+      secret: lock.preimage,
+    }, T0 + 2);
+    expect(claimed.ok).toBe(true);
+
+    const receipt = {
+      type: "receipt", from: PAYER_DID, contract: state.contract!, outcome: "claimed",
+    } as const;
+    const first = applyFrame(claimed.state, receipt, T0 + 3);
+    expect(first.ok).toBe(true);
+    const replay = applyFrame(first.state, receipt, T0 + 4);
+    expect(replay.ok).toBe(false);
+    expect(replay.reason).toMatch(/receipt replay/);
+    expect(replay.state).toBe(first.state);
+    // The other party acknowledging the same outcome is a different receipt,
+    // not a replay — both parties confirming must still work.
+    const other = applyFrame(first.state, { ...receipt, from: PAYEE_DID }, T0 + 4);
+    expect(other.ok).toBe(true);
+  });
+
   it.each([
     ["NaN", Number.NaN],
     ["Infinity", Number.POSITIVE_INFINITY],

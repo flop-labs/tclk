@@ -47,6 +47,15 @@ export interface ContractState {
   presig?: PresigRef;
   /** Set at claim (the revealed preimage/witness). */
   secret?: string;
+  /**
+   * Receipts already honoured, keyed `${from}:${outcome}:${rail}:${ref}`.
+   * Bookkeeping, not a transition: SPEC §4 makes duplicates and replays
+   * rejections without state change, so the machine must remember which
+   * acknowledgments it has honoured or a replay reads as a fresh one. A
+   * receipt from the *other* party is a different key — both parties
+   * acknowledging is legitimate, the same party acknowledging twice is not.
+   */
+  receipts?: readonly string[];
 }
 
 export interface StepResult {
@@ -222,7 +231,11 @@ export function applyFrame(state: ContractState, frame: TclkFrame, nowMs: number
       if (state.status === "cancelled" && (frame.rail !== undefined || frame.ref !== undefined)) {
         return reject(state, "receipt on cancelled contract cannot name a settlement rail");
       }
-      return { ok: true, state };
+      const seen = `${frame.from}:${frame.outcome}:${frame.rail ?? ""}:${frame.ref ?? ""}`;
+      if (state.receipts?.includes(seen)) {
+        return reject(state, "receipt replay: identical receipt already honoured");
+      }
+      return { ok: true, state: { ...state, receipts: [...(state.receipts ?? []), seen] } };
     }
 
     case "heartbeat": {
