@@ -207,6 +207,14 @@ describe("trusted transcript records", () => {
     expect(parseTranscriptExport(BOARD, `${raw}\n`)).toEqual([signed]);
     expect(() => parseTranscriptExport(BOARD, `${raw}\nnot json\n`)).toThrow(/line 2/);
 
+    // A leading UTF-8 BOM is a transport artifact, not invalid JSON: editors
+    // and exporters routinely prepend one, and it used to fail the whole file
+    // at line 1. The same strip covers a BOM'd `?format=json` room view,
+    // which flows through the same parser.
+    expect(parseTranscriptExport(BOARD, `\uFEFF${raw}\n`)).toEqual([signed]);
+    expect(parseRecordJson("\uFEFF{\"a\":1}")).toEqual({ a: 1 });
+    expect(() => parseRecordJson("\uFEFFnot json")).toThrow();
+
     const withoutTimezone = JSON.stringify({
       ...JSON.parse(raw),
       ts: "2026-01-01T00:00:00",

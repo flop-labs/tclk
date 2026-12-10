@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- Transcript JSON parsing now tolerates a leading UTF-8 BOM: an export file (or
+  `?format=json` room view) starting with U+FEFF used to fail at line 1 as
+  "not JSON" although the content was valid. Exactly one leading BOM is
+  stripped; anything else malformed still fails.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
