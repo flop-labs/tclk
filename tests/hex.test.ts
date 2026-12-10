@@ -9,7 +9,7 @@
 
 import { describe, it, expect } from "vitest";
 
-import { hexToU8a, isHex, u8aToHex } from "../src/hex.js";
+import { hexToU8a, isHex, randomU8a, u8aToHex } from "../src/hex.js";
 import { hashLockFromPreimage, pointLockFromWitness } from "../src/index.js";
 
 const ODD = "0x0a1";
@@ -65,5 +65,26 @@ describe("secret-decoding callers stay fail-closed", () => {
   it("refuses a malformed witness without quoting it", () => {
     expect(() => pointLockFromWitness(SECRET_ODD)).toThrow();
     expect(() => pointLockFromWitness(SECRET_ODD)).not.toThrow(/de/);
+  });
+});
+
+describe("randomU8a", () => {
+  it("refuses a non-integer length instead of silently truncating it", () => {
+    // `new Uint8Array(32.5)` truncates to 32 — a caller that meant 33 bytes of
+    // entropy would mint 32 and never know.
+    for (const bad of [32.5, 32.9, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => randomU8a(bad)).toThrow(/non-negative integer/);
+    }
+  });
+
+  it("refuses a numeric string instead of coercing it", () => {
+    expect(() => randomU8a("32" as unknown as number)).toThrow(
+      /non-negative integer/,
+    );
+  });
+
+  it("returns the requested length for integer inputs", () => {
+    expect(randomU8a(0)).toEqual(new Uint8Array());
+    expect(randomU8a(32)).toHaveLength(32);
   });
 });
