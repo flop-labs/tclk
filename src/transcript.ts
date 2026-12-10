@@ -126,8 +126,14 @@ try {
  * Canonical decimal nonce validation remains the verifier's responsibility.
  */
 export function parseRecordJson(text: string): unknown {
+  // A UTF-8 byte-order mark is a transport artifact, not JSON content: editors
+  // and exporters routinely prepend one, and `JSON.parse` rejects it — so a
+  // BOM'd export failed at line 1 ("not JSON") although the file was otherwise
+  // valid, and a BOM'd room view failed the same way. Strip exactly one
+  // leading U+FEFF; anything else malformed still fails below.
+  const clean = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   if (supportsReviverContext) {
-    return JSON.parse(text, ((key: string, value: unknown, context?: { source?: string }) => {
+    return JSON.parse(clean, ((key: string, value: unknown, context?: { source?: string }) => {
       if (key === "nonce" && typeof value === "number" && context && typeof context.source === "string") {
         return context.source.trim();
       }
@@ -135,10 +141,10 @@ export function parseRecordJson(text: string): unknown {
     }) as any);
   }
   // Validate first: rewriting must never repair invalid JSON (e.g. leading zeroes).
-  JSON.parse(text);
+  JSON.parse(clean);
   // Consume whole strings so JSON-looking signed text cannot be rewritten. Decode
   // member names, and preserve the complete number token just like context.source.
-  const safe = text.replace(
+  const safe = clean.replace(
     /("(?:\\.|[^"\\])*")([ \t\r\n]*:[ \t\r\n]*)(-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)|"(?:\\.|[^"\\])*"/g,
     (token, key: string | undefined, colon: string, raw: string) =>
       key !== undefined && JSON.parse(key) === "nonce"
