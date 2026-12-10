@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `capabilityToken` now refuses a non-array input with a `tclk:` error instead
+  of leaking a bare TypeError from its `.length` check (`null`/`undefined`/a
+  bare string); the empty-array and unknown-rail refusals are unchanged.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
