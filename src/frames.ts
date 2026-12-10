@@ -431,6 +431,16 @@ export function makeAccept(
   accept: { from: string; statement: string; paymentKey?: string; nonce?: string },
 ): AcceptFrame {
   validateFrame(offer);
+  // `makeOffer`/`makeHeartbeat` spread their input into the frame, so
+  // `validateFrame` rejects unknown keys there — but `makeAccept` picks its
+  // fields explicitly, so an extra key in `accept` used to vanish silently:
+  // a caller passing a forged `contract` or `ref` got back a frame carrying
+  // the computed values and no signal that theirs were dropped. Refuse them.
+  for (const key of Object.keys(accept)) {
+    if (!["from", "statement", "paymentKey", "nonce"].includes(key)) {
+      fail(`unknown accept field: ${key}`);
+    }
+  }
   if (accept.from === offer.from) fail("accept.from must differ from offer.from");
   if (!isValidStatement(offer.lock, accept.statement)) {
     fail(`statement does not fit a ${offer.lock} lock: ${accept.statement}`);

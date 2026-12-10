@@ -163,6 +163,24 @@ describe("tclk frames — wire codec", () => {
     const { statement } = generatePointLock();
     expect(() => makeAccept(offer, { from: PAYEE_DID, statement })).toThrow(/does not fit/);
   });
+
+  it("refuses unknown accept fields instead of silently dropping them", () => {
+    const offer = baseOffer(); // hash lock
+    const forged = {
+      from: PAYEE_DID,
+      statement: generateHashLock().hash,
+      contract: "0x" + "ff".repeat(32),
+      ref: "0x" + "ee".repeat(32),
+    };
+    expect(() => makeAccept(offer, forged as never)).toThrow(/unknown accept field: contract/);
+    expect(() =>
+      makeAccept(offer, {
+        from: PAYEE_DID,
+        statement: generateHashLock().hash,
+        ref: "0x" + "ee".repeat(32),
+      } as never),
+    ).toThrow(/unknown accept field: ref/);
+  });
 });
 
 describe("tclk contract id", () => {
