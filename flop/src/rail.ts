@@ -399,9 +399,20 @@ export class FlopRail implements SettlementRail {
       Math.max(this.now(), snapshot.timestampMs) >= ref.terms.refundAfterMs
     )
       throw new Error("flop: claim window has closed");
-    if (!HEX32.test(secret) || !verifyHashPreimage(ref.terms.statement, secret))
+    // `verifyHashPreimage` accepts either hex case, but the gate below used to
+    // require lowercase-only `HEX32` — so the uppercase spelling of a valid
+    // preimage was refused with "secret does not open the statement" even
+    // though verification itself accepts it, and MemoryRail/PaperRail claim
+    // with no such gate. Canonicalize to the lowercase spelling first, then
+    // submit that spelling on-chain.
+    const canonicalSecret =
+      typeof secret === "string" ? secret.toLowerCase() : "";
+    if (
+      !HEX32.test(canonicalSecret) ||
+      !verifyHashPreimage(ref.terms.statement, canonicalSecret)
+    )
       throw new Error("flop: secret does not open the statement");
-    await this.chain.satisfy(ref.escrow, [secret, binding(ref)]);
+    await this.chain.satisfy(ref.escrow, [canonicalSecret, binding(ref)]);
     const after = await this.snapshot(ref.escrow);
     if (after.genesis !== ref.genesis || after.escrow?.status !== "Released")
       throw new Error("flop: claim not observed in finalized state");
