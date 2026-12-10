@@ -516,6 +516,11 @@ describe("tclk venue binding", () => {
     expect(parseCapabilityToken("tclk1:flop-htlc x402")).toEqual(["flop-htlc"]);
     expect(() => capabilityToken([])).toThrow(/at least one rail/);
     expect(() => capabilityToken(["Bad-Rail"])).toThrow(/unknown rail id/);
+    // A non-array input used to leak a bare TypeError from the `.length`
+    // check, before `normalizeRailIds` could refuse it with a `tclk:` error.
+    expect(() => capabilityToken(null as unknown as string[])).toThrow(/rail array/);
+    expect(() => capabilityToken(undefined as unknown as string[])).toThrow(/rail array/);
+    expect(() => capabilityToken("flop-htlc" as unknown as string[])).toThrow(/rail array/);
     expect(capabilityToken(["x402", "PaperRail"])).toBe("tclk1:paper,x402");
   });
 

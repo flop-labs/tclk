@@ -37,6 +37,10 @@ export const OFFER_ROOM = "tclk-offers";
  * and forgeable, so the proof is a signed frame verifying against the DID beside it.
  */
 export function capabilityToken(rails: readonly string[]): string {
+  // `normalizeRailIds` already refuses a non-array with a clean `tclk:` error,
+  // but the length check below ran first and leaked a bare TypeError for
+  // `capabilityToken(null)` — check the shape before touching `.length`.
+  if (!Array.isArray(rails)) throw new Error("tclk: capability token needs a rail array");
   if (rails.length === 0) throw new Error("tclk: capability token needs at least one rail");
   return `tclk1:${normalizeRailIds(rails).join(",")}`;
 }
