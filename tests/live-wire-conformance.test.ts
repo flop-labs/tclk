@@ -17,6 +17,7 @@ import {
   matchingRails,
   MAX_FRAME_CHARS,
   offerId,
+  offerIncludesRail,
   openContract,
   parseCapabilityToken,
   railSetsMatch,
@@ -138,6 +139,20 @@ describe("live-wire conformance gaps", () => {
     expect(railSetsMatch(["paper", "x402"], ["x402", "PaperRail"])).toBe(true);
     expect(railSetsMatch(["flop-htlc", "paper"], ["paper", "x402"])).toBe(true);
     expect(matchingRails(["flop-htlc", "paper"], ["paper", "x402"])).toEqual(["paper"]);
+  });
+
+  it("answers an empty rail set instead of throwing on it", () => {
+    // An empty set has no rail in common with anything — the answer is false
+    // (and no common rails), not "rails must be a non-empty array". That
+    // refusal belongs to builders, where a frame must name at least one rail.
+    expect(railSetsMatch([], ["paper"])).toBe(false);
+    expect(railSetsMatch(["paper"], [])).toBe(false);
+    expect(railSetsMatch([], [])).toBe(false);
+    expect(matchingRails([], ["paper"])).toEqual([]);
+    expect(matchingRails(["paper"], [])).toEqual([]);
+    // Unknown ids still throw, and the membership query already answered false.
+    expect(() => matchingRails(["combat"], [])).toThrow(/unknown rail id/);
+    expect(offerIncludesRail([], "paper")).toBe(false);
   });
 
   it("decodes and applies historical tclk/1 custom rail ids without admitting new ones", () => {
