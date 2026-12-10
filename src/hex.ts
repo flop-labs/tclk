@@ -78,5 +78,15 @@ export function randomU8a(length: number): Uint8Array {
   if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") {
     throw new Error("tclk: no Web Crypto CSPRNG available (crypto.getRandomValues)");
   }
+  // `new Uint8Array(32.5)` silently truncates to 32, and a numeric string coerces
+  // the same way — a caller that meant 33 bytes of entropy would mint 32 and never
+  // know. Refuse anything that is not a non-negative integer length.
+  if (
+    typeof length !== "number" ||
+    !Number.isInteger(length) ||
+    length < 0
+  ) {
+    throw new Error("tclk: random length must be a non-negative integer");
+  }
   return crypto.getRandomValues(new Uint8Array(length));
 }

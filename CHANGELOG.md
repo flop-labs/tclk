@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `randomU8a` now refuses a non-integer or negative length instead of silently
+  truncating it (`32.5` minted 32 bytes) or coercing a numeric string, so a caller
+  that meant 33 bytes of entropy can no longer mint 32 and never know.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
