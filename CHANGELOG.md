@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- MCP room reads (`readRoom`, `exportRoom`) now refuse redirects instead of
+  following them to another origin, so a venue that 302s the client elsewhere
+  can no longer hand it a room the venue never served. (Signed posts are
+  covered separately by #203.)
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

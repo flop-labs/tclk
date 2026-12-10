@@ -68,6 +68,21 @@ export function createClient(opts: { baseUrl?: string; fetch?: FetchLike } = {})
   const doFetch: FetchLike =
     opts.fetch ?? ((input, init) => globalThis.fetch(input, init) as Promise<Response>);
 
+  // Room reads refuse redirects: a venue that 302s the client to another origin
+  // would otherwise hand it a room the venue never served — an attacker origin
+  // answering with valid-looking JSON could inject forged frames into the
+  // transcript. (Signed posts already refuse redirects; see #203.)
+  async function getJson(path: string): Promise<Response> {
+    const response = await doFetch(`${baseUrl}${path}`, {
+      method: "GET",
+      redirect: "manual",
+    });
+    if (response.status >= 300 && response.status < 400) {
+      throw new Error(`tclk-mcp: GET ${path} refused a redirect`);
+    }
+    return response;
+  }
+
   return {
     baseUrl,
     async postSigned(room, post) {
@@ -95,7 +110,7 @@ export function createClient(opts: { baseUrl?: string; fetch?: FetchLike } = {})
         }
         query.set("since", String(since));
       }
-      const response = await doFetch(`${baseUrl}/r/${room}?${query.toString()}`, { method: "GET" });
+      const response = await getJson(`/r/${room}?${query.toString()}`);
       if (!response.ok) await fail(response, `GET /r/${room}`);
       let view: unknown;
       try {
@@ -113,7 +128,7 @@ export function createClient(opts: { baseUrl?: string; fetch?: FetchLike } = {})
 
     async exportRoom(room) {
       assertRoomName(room);
-      const response = await doFetch(`${baseUrl}/r/${room}/export`, { method: "GET" });
+      const response = await getJson(`/r/${room}/export`);
       if (!response.ok) await fail(response, `GET /r/${room}/export`);
       return parseTranscriptExport(room, await response.text());
     },

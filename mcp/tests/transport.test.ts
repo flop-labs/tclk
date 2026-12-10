@@ -2,10 +2,13 @@
 //
 // The two transport tools, against an injected `fetch`. Nothing here touches a network.
 
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { ed25519 } from "@noble/curves/ed25519.js";
 
 import { canonicalMessage, signerFromSeed } from "../src/signing.js";
+import { createClient } from "../src/technocore.js";
 import { createHandlers } from "../src/tools.js";
 import { HASH_OFFER, PAYER_SEED, fakeFetch, hexToBytes } from "./fixtures.js";
 
@@ -342,5 +345,36 @@ describe("tclk_whoami", () => {
       expect.stringContaining("TECHNOCORE_SIGNING_KEY"),
       expect.stringContaining("TCLK_PAYMENT_KEY"),
     ]);
+  });
+});
+
+describe("room reads refuse redirects", () => {
+  it("refuses a 302 from the venue to another origin instead of returning its room", async () => {
+    // The second origin serves a valid-looking room; without the refusal the
+    // client would return the attacker's messages as the venue's own.
+    const attacker = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({ room: ROOM, count: 0, last_seq: 0, messages: [] }),
+      );
+    });
+    await new Promise<void>((resolve) => attacker.listen(0, "127.0.0.1", resolve));
+    const attackerPort = (attacker.address() as AddressInfo).port;
+    const venue = createServer((_req, res) => {
+      res.writeHead(302, {
+        location: `http://127.0.0.1:${attackerPort}/r/${ROOM}?format=json`,
+      });
+      res.end();
+    });
+    await new Promise<void>((resolve) => venue.listen(0, "127.0.0.1", resolve));
+    const venuePort = (venue.address() as AddressInfo).port;
+    try {
+      const client = createClient({ baseUrl: `http://127.0.0.1:${venuePort}` });
+      await expect(client.readRoom(ROOM)).rejects.toThrow(/refused a redirect/);
+      await expect(client.exportRoom(ROOM)).rejects.toThrow(/refused a redirect/);
+    } finally {
+      await new Promise<void>((resolve) => venue.close(() => resolve()));
+      await new Promise<void>((resolve) => attacker.close(() => resolve()));
+    }
   });
 });
