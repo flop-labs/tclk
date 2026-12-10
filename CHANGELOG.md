@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `FlopRail.claim` now accepts the uppercase-hex spelling of a preimage that
+  `verifyHashPreimage` already accepts, instead of refusing it with "secret does
+  not open the statement"; the secret is submitted on-chain in the canonical
+  lowercase spelling.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

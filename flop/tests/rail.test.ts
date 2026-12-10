@@ -160,6 +160,17 @@ describe("FlopRail", () => {
     expect(await rail.verifyLock(t, ref)).toBe(false);
     await expect(payee.claim(ref, secret)).rejects.toThrow("closed");
   });
+  it("claims with the uppercase spelling of the preimage that verification accepts", async () => {
+    const { chain, rail, t } = setup();
+    const ref = await rail.lock(t);
+    const upper = secret.slice(0, 2) + secret.slice(2).toUpperCase();
+    expect(upper).not.toBe(secret);
+    const payee = new FlopRail(chain, {}, () => chain.head.timestampMs);
+    await payee.claim(ref, upper);
+    expect(chain.claims).toBe(1);
+    // Submitted on-chain in the canonical lowercase spelling.
+    expect(chain.witnesses?.[0]).toBe(secret);
+  });
   it("refunds only when both wall time and the runtime's finalized height permit it", async () => {
     const { chain, rail, t } = setup();
     const ref = await rail.lock(t);
