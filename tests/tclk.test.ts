@@ -554,5 +554,9 @@ describe("tclk interop mappings", () => {
     expect(offer.job).toEqual({ proto: "acp", id: "1234" });
     expect(a2aJob("t-1")).toEqual({ proto: "a2a", id: "t-1" });
     expect(a2aJob("t-1", "c-9")).toEqual({ proto: "a2a", id: "t-1", context: "c-9" });
+    // A builder must not produce a ref its own validator rejects: an empty
+    // context used to sail through here and fail later, at offer validation.
+    expect(() => a2aJob("t-1", "")).toThrow(/context id must be a non-empty string/);
+    expect(() => a2aJob("")).toThrow(/task id must be a non-empty string/);
   });
 });

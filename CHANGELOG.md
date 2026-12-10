@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `a2aJob` now refuses an empty task or context id instead of building a job
+  ref its own validator rejects (`validateJob` requires non-empty strings, so
+  an offer carrying the built ref failed later with the builder nowhere in
+  the error).
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
