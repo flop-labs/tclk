@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `resolveFlopConfig` now refuses an `rpcUrl` with a query string, closing the
+  last credential vector its check missed: userinfo and fragments were already
+  rejected, but `wss://…/?api-key=secret` was accepted and would have leaked
+  into logs and the wire.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

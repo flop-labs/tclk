@@ -128,6 +128,10 @@ describe("configuration", () => {
     { network: "invalid" },
     { rpcUrl: "https://example.com" },
     { rpcUrl: "ws://user:password@example.com" },
+    // A query string is a credential vector exactly like userinfo: an
+    // `?api-key=` on the endpoint would leak into logs and the wire.
+    { rpcUrl: "wss://rpc.devnet.flop.network/?api-key=secret" },
+    { rpcUrl: "wss://rpc.devnet.flop.network/path?token=abc" },
     { expectedGenesisHash: "0x00" },
     { blockTimeMs: NaN },
     { blockTimeMs: 0 },
