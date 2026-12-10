@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- Rail-set queries (`railSetsMatch`, `matchingRails`) now answer an empty set
+  instead of throwing: an empty set has no rail in common with anything, so
+  the answer is `false`/`[]` — the "non-empty array" refusal belongs to
+  builders, where a frame must name at least one rail. Unknown ids still throw.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.

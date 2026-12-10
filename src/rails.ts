@@ -50,13 +50,25 @@ export function railSetsMatch(left: readonly string[], right: readonly string[])
   return matchingRails(left, right).length > 0;
 }
 
+/**
+ * Normalize a rail set for a *query*: an empty set is a valid question with an
+ * empty answer, not a malformed builder input — `normalizeRailIds` refuses it
+ * because a frame under construction must name at least one rail, but a match
+ * query over an empty set simply has no common rail. Non-arrays still throw
+ * through `normalizeRailIds`.
+ */
+function normalizeQueryRailIds(values: readonly string[]): CanonicalRailId[] {
+  if (Array.isArray(values) && values.length === 0) return [];
+  return normalizeRailIds(values);
+}
+
 /** Common canonical rails, independent of list order; unknown ids throw. */
 export function matchingRails(
   offered: readonly string[],
   supported: readonly string[],
 ): CanonicalRailId[] {
-  const support = new Set(normalizeRailIds(supported));
-  return normalizeRailIds(offered).filter((rail) => support.has(rail));
+  const support = new Set(normalizeQueryRailIds(supported));
+  return normalizeQueryRailIds(offered).filter((rail) => support.has(rail));
 }
 
 /** Membership over canonical ids; unknown inputs throw rather than silently missing. */
