@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- A replayed receipt is now a rejection, not a fresh acknowledgment: the state
+  machine remembers honoured receipts (keyed by sender, outcome, rail and ref,
+  like the heartbeat nonces from #303), so applying the identical receipt twice
+  fails with "receipt replay" while the other party's acknowledgment still works.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
