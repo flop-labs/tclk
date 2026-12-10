@@ -60,6 +60,16 @@ export function tclkStatusToAcpPhase(status: TclkStatus): AcpPhase {
 
 /** Bind an offer to an A2A task. */
 export function a2aJob(taskId: string, contextId?: string): JobRef {
+  // The builder's job is to produce a JobRef `validateJob` accepts: an empty
+  // id or context used to sail through here and fail later, at offer
+  // validation, with the builder nowhere in the error. Refuse them at the
+  // boundary where the caller can still fix the call.
+  if (typeof taskId !== "string" || taskId.length === 0) {
+    throw new Error("tclk: a2a task id must be a non-empty string");
+  }
+  if (contextId !== undefined && (typeof contextId !== "string" || contextId.length === 0)) {
+    throw new Error("tclk: a2a context id must be a non-empty string");
+  }
   return contextId === undefined
     ? { proto: "a2a", id: taskId }
     : { proto: "a2a", id: taskId, context: contextId };
