@@ -76,6 +76,14 @@ describe("handshake", () => {
     expect(await response.text()).toBe("");
   });
 
+  it.each(["initialize", "ping", "tools/list"])("rejects non-object params for %s", async (method) => {
+    for (const params of [null, false, "unexpected", []]) {
+      const { body } = await rpc(method, params);
+      expect(body.error?.code).toBe(-32602);
+      expect(body.result).toBeUndefined();
+    }
+  });
+
   it("answers ping", async () => {
     expect((await rpc("ping")).body.result).toEqual({});
   });

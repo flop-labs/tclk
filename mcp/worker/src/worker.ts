@@ -413,6 +413,10 @@ function initializeResult(params: unknown): unknown {
 async function handleRpc(message: JsonRpcRequest, handlers: Handlers): Promise<Response> {
   const id = message.id ?? null;
 
+  if (message.params !== undefined && !isPlainObject(message.params)) {
+    return rpcError(id, INVALID_PARAMS, "`params` must be an object");
+  }
+
   switch (message.method) {
     case "initialize":
       return rpcResult(id, initializeResult(message.params));
