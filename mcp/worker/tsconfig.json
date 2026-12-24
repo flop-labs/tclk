@@ -13,6 +13,7 @@
     "noEmit": true,
     "declaration": false,
     "sourceMap": false,
+    "inlineSources": false,
     // `@types/node` only for the Web globals it declares — `Request`, `Response`, `URL`,
     // `fetch`. They are the platform's own types at runtime; nothing here touches a node:
     // builtin, and `@cloudflare/workers-types` would add a dependency to say the same
