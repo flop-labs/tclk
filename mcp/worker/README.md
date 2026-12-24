@@ -106,26 +106,26 @@ npx @modelcontextprotocol/inspector   # then connect to http://localhost:8787/mc
 
 ## Deploy it
 
-```bash
-cd mcp && pnpm exec wrangler deploy --config worker/wrangler.jsonc
-```
-
-A human has to do three things first, and none of them are in this repo:
+**Deploying a fork?** The checked-in `mcp/worker/wrangler.jsonc` routes the Worker to
+`tclk.technocore.chat`, a Custom Domain in the FLOP Labs account. Before deploying,
+choose a hostname and configure your account:
 
 1. **`wrangler login`**, or set `CLOUDFLARE_API_TOKEN` — wrangler needs an authenticated
    Cloudflare account. `wrangler.jsonc` names no `account_id`; if your token can see more
    than one account, add one or set `CLOUDFLARE_ACCOUNT_ID`.
-2. **Pick the name.** `name` is `tclk-mcp`, so the endpoint lands at
-   `https://tclk-mcp.<your-subdomain>.workers.dev/mcp`. Rename it in `wrangler.jsonc` if
-   you would rather it were called something else; the workers.dev subdomain is your
-   account's.
-3. **Decide about a hostname.** There is no `routes` entry, deliberately. Add a
-   `custom_domain` route only for a zone in your own Cloudflare account — a Custom Domain
-   can only be created in the account that holds the zone, and a deploy that names someone
-   else's is refused outright. Note that adding `routes` flips wrangler's default for
-   `workers_dev`: with a route present and `workers_dev` absent, the deploy *disables* the
-   workers.dev hostname and only warns about it. If you want both, write
-   `"workers_dev": true` down.
+2. **For workers.dev**, remove the `routes` entry and set `"workers_dev": true` in
+   `wrangler.jsonc`. With the default Worker name, the endpoint is
+   `https://tclk-mcp.<your-subdomain>.workers.dev/mcp`. Changing `name` alone does not
+   remove the upstream route.
+3. **For a custom domain instead**, replace `tclk.technocore.chat` in `routes` with a
+   hostname in a zone your account owns. Keep `"custom_domain": true`. If you also
+   want the workers.dev endpoint, explicitly set `"workers_dev": true`.
+
+From the repository root, after choosing one of those configurations:
+
+```bash
+pnpm --filter @flop-labs/tclk-mcp exec wrangler deploy --config worker/wrangler.jsonc
+```
 
 Do not run `wrangler secret put` against this Worker. There is nothing it enables here;
 the two names that would mean anything are the two it refuses.
