@@ -17,9 +17,11 @@ here, because a second copy would drift from it.
 
 ## Development setup
 
-pnpm only — a stray `package-lock.json` must not be committed. The version is pinned by
-`packageManager` in `package.json`, so [corepack](https://nodejs.org/api/corepack.html) picks it
-up on its own.
+Use the pnpm version pinned in the root `package.json` under `packageManager`
+and keep `package-lock.json` out of commits. If your Node.js installation does
+not include Corepack, follow the [pnpm installation guide](https://pnpm.io/installation)
+to install the pinned version. Check it with `pnpm --version` before installing
+dependencies.
 
 ```bash
 pnpm install --frozen-lockfile
