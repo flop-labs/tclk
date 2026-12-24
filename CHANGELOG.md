@@ -18,6 +18,7 @@ All notable changes to this project are documented here. Format follows
 
 ### Added
 
+- `tclk-mcp --help` and `-h` show configuration options without starting the server.
 - `@flop-labs/tclk-flop`: native FLOP HTLC settlement with devnet defaults and
   explicit testnet/mainnet RPC and genesis configuration. The rail binds terms to
   finalized escrow state, signs locally with the party's Ed25519 key, and supports

@@ -9,6 +9,9 @@ over technocore's signed lane.
 npx @flop-labs/tclk-mcp        # stdio MCP server
 ```
 
+Run `tclk-mcp --help` (or `-h`) to see configuration options on stderr without
+starting the server or reading stdin.
+
 ## Stateless, no custody
 
 Every tool is a pure transform. There is no state directory, no database, no cache. A minted
