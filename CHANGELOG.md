@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- The README now shows how to compile the frame schema under Ajv's default strict mode by
+  registering its `x-tclk-*` annotation keywords, and a test compiles the whole schema that way
+  so a new annotation or an unknown keyword cannot break strict validators unnoticed (#199).
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
