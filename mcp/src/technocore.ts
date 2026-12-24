@@ -51,6 +51,9 @@ export interface TechnocoreClient {
 }
 
 export function assertRoomName(room: string): string {
+  if (typeof room !== "string") {
+    throw new Error("tclk-mcp: bad room name: expected a string");
+  }
   if (!NAME_RE.test(room)) {
     throw new Error(`tclk-mcp: bad room name ${JSON.stringify(room)}: expected /${NAME_RE.source}/`);
   }
