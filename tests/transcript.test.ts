@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base58, base64urlnopad } from "@scure/base";
 import { describe, expect, it } from "vitest";
@@ -83,6 +87,35 @@ function deal(expiresMs = NOW + 60_000) {
 }
 
 describe("trusted transcript records", () => {
+  it("keeps the final audit verdict when stdout is piped", () => {
+    const { offer, accept } = deal();
+    const dir = mkdtempSync(join(tmpdir(), "tclk-audit-"));
+    try {
+      const board = join(dir, "offers.jsonl");
+      const room = join(dir, "deal.jsonl");
+      const ts = new Date(NOW).toISOString();
+      const rows = [record(BOARD, 1, NOW, payer, encodeFrame(offer)),
+        record(BOARD, 2, NOW, payee, encodeFrame(accept))];
+      writeFileSync(board, rows.map(({ seq, sender, nonce, signature, line }) =>
+        JSON.stringify({ seq, ts, from: sender, nonce, sig: signature, text: line })).join("\n"));
+      writeFileSync(room, "");
+      // Simulate backpressure without depending on the OS pipe capacity.
+      const runner = `
+        const write = process.stdout.write.bind(process.stdout);
+        process.stdout.write = (...args) => setImmediate(() => write(...args));
+        await import("./examples/audit-export.mjs");
+      `;
+      const result = spawnSync(process.execPath,
+        ["--input-type=module", "-e", runner, "audit-export", board, room, accept.contract],
+        { encoding: "utf8" });
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(1);
+      expect(result.stdout.trimEnd().endsWith("fold → accepted (not terminal)")).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("authenticates and folds a complete deal at each record's own timestamp", () => {
     const { lock, offer, accept } = deal();
     const lockFrame = {

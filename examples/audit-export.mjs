@@ -50,4 +50,5 @@ if (folded.state === null) {
 
 const terminal = ["claimed", "refunded", "cancelled"].includes(folded.state.status);
 console.log(`\nfold → ${folded.state.status}${terminal ? "" : " (not terminal)"}`);
-process.exit(terminal ? 0 : 1);
+// Let pending writes drain when the audit report is piped to another process.
+process.exitCode = terminal ? 0 : 1;
