@@ -69,4 +69,6 @@ jobs:
       # --include-workspace-root: the library IS the root package (mcp/ is the only
       # child), and plain `pnpm -r` skips the root, so the library would never build.
       - run: pnpm -r --include-workspace-root build
+      # The stdio build includes only mcp/src; Vitest runs Worker tests without typechecking.
+      - run: pnpm --filter @flop-labs/tclk-mcp exec tsc -p worker/tsconfig.json
       - run: pnpm -r --include-workspace-root test
