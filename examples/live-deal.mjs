@@ -217,12 +217,12 @@ const JOBS = {
 };
 
 const jobKey = process.argv[2] ?? "tiktok";
-const job = JOBS[jobKey];
-if (job === undefined) {
+if (!Object.hasOwn(JOBS, jobKey)) {
   console.error(`unknown job '${jobKey}'. one of: ${Object.keys(JOBS).join(", ")}`);
   process.exit(2);
 }
 
+const job = JOBS[jobKey];
 const payer = signerFromSeed(randomBytes(32));
 const payee = signerFromSeed(randomBytes(32));
 const rail = new PaperRail(notes);
