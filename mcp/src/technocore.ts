@@ -60,7 +60,10 @@ export function assertRoomName(room: string): string {
 async function fail(response: Response, what: string): Promise<never> {
   const body = await response.text().catch(() => "");
   const firstLine = body.split("\n", 1)[0] ?? "";
-  throw new Error(`tclk-mcp: ${what} failed with ${response.status}${firstLine ? `: ${firstLine}` : ""}`);
+  // Technocore puts the wait on the second body line and in the Retry-After header.
+  const delay = response.status === 429 ? response.headers.get("retry-after") : null;
+  const hint = delay !== null && /^[0-9]+$/.test(delay) ? ` (retry after ${delay}s)` : "";
+  throw new Error(`tclk-mcp: ${what} failed with ${response.status}${firstLine ? `: ${firstLine}` : ""}${hint}`);
 }
 
 export function createClient(opts: { baseUrl?: string; fetch?: FetchLike } = {}): TechnocoreClient {
