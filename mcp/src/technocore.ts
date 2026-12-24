@@ -97,9 +97,9 @@ export function createClient(opts: { baseUrl?: string; fetch?: FetchLike } = {})
       }
       const response = await doFetch(`${baseUrl}/r/${room}?${query.toString()}`, { method: "GET" });
       if (!response.ok) await fail(response, `GET /r/${room}`);
+      const text = await response.text();
       let view: unknown;
       try {
-        const text = await response.text();
         view = parseRecordJson(text);
       } catch {
         throw new Error(`tclk-mcp: GET /r/${room} did not return JSON`);
