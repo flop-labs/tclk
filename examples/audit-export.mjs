@@ -22,8 +22,18 @@ if (!offersFile || !dealFile || !/^0x[0-9a-f]{64}$/.test(contract ?? "")) {
 }
 
 const room = dealRoom(contract);
-const board = parseTranscriptExport(OFFER_ROOM, readFileSync(offersFile, "utf8"));
-const deal = parseTranscriptExport(room, readFileSync(dealFile, "utf8"));
+function parseFile(path, roomName) {
+  const text = readFileSync(path, "utf8");
+  try {
+    return parseTranscriptExport(roomName, text);
+  } catch (error) {
+    console.error(`audit-export: ${path}: ${error instanceof Error ? error.message : "invalid transcript"}`);
+    process.exit(1);
+  }
+}
+
+const board = parseFile(offersFile, OFFER_ROOM);
+const deal = parseFile(dealFile, room);
 
 let handshake;
 try {
