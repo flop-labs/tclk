@@ -48,13 +48,14 @@ const table = [
 ].join("\n");
 
 const spec = readFileSync(specPath, "utf8");
+const markers = spec.match(/<!-- (?:BEGIN|END) GENERATED FRAME FIELDS -->/g) ?? [];
+if (markers.length !== 2 || !markers[0].startsWith("<!-- BEGIN") || !markers[1].startsWith("<!-- END")) {
+  throw new Error("SPEC.md needs exactly one ordered pair of generated frame-field markers");
+}
 const nextSpec = spec.replace(
   /<!-- BEGIN GENERATED FRAME FIELDS -->[\s\S]*?<!-- END GENERATED FRAME FIELDS -->/,
   table,
 );
-if (nextSpec === spec && !spec.includes(table)) {
-  throw new Error("SPEC.md has no generated frame-field markers");
-}
 
 if (process.argv.includes("--check")) {
   if (readFileSync(generatedPath, "utf8") !== generated || spec !== nextSpec) {
