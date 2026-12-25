@@ -18,6 +18,7 @@ const STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 function requireContractId(contract: string): string {
+  if (typeof contract !== "string") throw new Error("tclk: malformed contract id: expected a string");
   if (!CONTRACT_ID.test(contract)) throw new Error(`tclk: malformed contract id: ${contract}`);
   return contract;
 }
