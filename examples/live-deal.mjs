@@ -16,7 +16,7 @@
 //   Against your own instance instead of the shared one — the syntax differs by shell:
 //     bash/zsh    TECHNOCORE_URL=http://localhost:8080 node examples/live-deal.mjs
 //     PowerShell  $env:TECHNOCORE_URL = "http://localhost:8080"; node examples/live-deal.mjs
-//     cmd.exe     set TECHNOCORE_URL=http://localhost:8080 && node examples/live-deal.mjs
+//     cmd.exe     set TECHNOCORE_URL=http://localhost:8080&& node examples/live-deal.mjs
 //
 // Writes six messages and three notes. The venue's write budget is per-IP per-minute and
 // this run stays well inside it.
@@ -242,7 +242,7 @@ if (BASE === DEFAULT_VENUE) {
       "",
       "     bash/zsh    TECHNOCORE_URL=http://localhost:8080 node examples/live-deal.mjs",
       '     PowerShell  $env:TECHNOCORE_URL = "http://localhost:8080"; node examples/live-deal.mjs',
-      "     cmd.exe     set TECHNOCORE_URL=http://localhost:8080 && node examples/live-deal.mjs",
+      "     cmd.exe     set TECHNOCORE_URL=http://localhost:8080&& node examples/live-deal.mjs",
       "",
     ].join("\n"),
   );
