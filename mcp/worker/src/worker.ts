@@ -574,8 +574,9 @@ export async function handleRequest(
     return rpcError(null, INVALID_REQUEST, "`method` must be a string", 400);
   }
   const id = parsed.id;
-  if (id !== undefined && id !== null && typeof id !== "string" && typeof id !== "number") {
-    return rpcError(null, INVALID_REQUEST, "`id` must be a string, a number or null", 400);
+  // Match the stdio SDK's RequestIdSchema. Only an omitted id is a notification.
+  if (id !== undefined && typeof id !== "string" && (typeof id !== "number" || !Number.isSafeInteger(id))) {
+    return rpcError(null, INVALID_REQUEST, "`id` must be a string or a safe integer", 400);
   }
 
   // A notification (`initialized`, `cancelled`) or a client's response to something this
