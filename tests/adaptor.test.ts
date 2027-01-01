@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 
 import {
   generatePointLock,
@@ -125,5 +126,58 @@ describe("scalar range", () => {
     expect(verifyPreSignature(publicKey, MSG, lock.statement, { ...pre, s: OVER_ORDER })).toBe(
       false,
     );
+  });
+});
+
+describe("canonical scalar and compressed-point encoding", () => {
+  const SHORT_SCALAR = "0x01";
+  const OVERLONG_SCALAR = "0x" + "00".repeat(33) + "01";
+
+  it("refuses short and overlong scalars wherever points.ts refuses them", () => {
+    const lock = generatePointLock();
+    const pk = getPublicKey(SK)!;
+    const pre = preSign(SK, MSG, lock.statement)!;
+    const sig = adapt(pre, lock.witness)!;
+
+    for (const badScalar of [SHORT_SCALAR, OVERLONG_SCALAR]) {
+      expect(() => pointLockFromWitness(badScalar)).toThrow();
+      expect(getPublicKey(badScalar)).toBeNull();
+      expect(preSign(badScalar, MSG, lock.statement)).toBeNull();
+      expect(adapt(pre, badScalar)).toBeNull();
+      expect(adapt({ nonce: pre.nonce, s: badScalar }, lock.witness)).toBeNull();
+      expect(extractWitness({ nonce: pre.nonce, s: badScalar }, sig)).toBeNull();
+      expect(extractWitness(pre, { nonce: sig.nonce, s: badScalar })).toBeNull();
+      expect(verifyPreSignature(pk, MSG, lock.statement, { nonce: pre.nonce, s: badScalar })).toBe(false);
+      expect(verifySignature(pk, MSG, { nonce: sig.nonce, s: badScalar })).toBe(false);
+    }
+  });
+
+  it("refuses 65-byte uncompressed SEC1 points for statements, public keys, and nonces", () => {
+    const toUncompressed = (compressedHex: string): string => {
+      const bytes = Uint8Array.from(
+        compressedHex.slice(2).match(/.{2}/g)!.map((b) => parseInt(b, 16)),
+      );
+      const uncompressed = secp256k1.Point.fromBytes(bytes).toBytes(false);
+      return "0x" + Array.from(uncompressed, (b) => b.toString(16).padStart(2, "0")).join("");
+    };
+
+    const lock = generatePointLock();
+    const pk = getPublicKey(SK)!;
+    const pre = preSign(SK, MSG, lock.statement)!;
+    const sig = adapt(pre, lock.witness)!;
+
+    const uncompressedT = toUncompressed(lock.statement);
+    const uncompressedPk = toUncompressed(pk);
+    const uncompressedPreNonce = toUncompressed(pre.nonce);
+    const uncompressedSigNonce = toUncompressed(sig.nonce);
+
+    expect(uncompressedT.length).toBe(2 + 65 * 2);
+    expect(preSign(SK, MSG, uncompressedT)).toBeNull();
+    expect(adapt({ nonce: uncompressedPreNonce, s: pre.s }, lock.witness)).toBeNull();
+    expect(verifyPreSignature(uncompressedPk, MSG, lock.statement, pre)).toBe(false);
+    expect(verifyPreSignature(pk, MSG, uncompressedT, pre)).toBe(false);
+    expect(verifyPreSignature(pk, MSG, lock.statement, { nonce: uncompressedPreNonce, s: pre.s })).toBe(false);
+    expect(verifySignature(uncompressedPk, MSG, sig)).toBe(false);
+    expect(verifySignature(pk, MSG, { nonce: uncompressedSigNonce, s: sig.s })).toBe(false);
   });
 });

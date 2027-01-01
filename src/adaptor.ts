@@ -31,12 +31,25 @@ const N: bigint = P256.CURVE().n;
 const mod = (a: bigint): bigint => ((a % N) + N) % N;
 
 function toScalar(hex: string): bigint {
-  // Reject out of range rather than reducing: `points.ts` refuses a witness >= n to
-  // mirror the on-chain `Scalar::from_repr`, so reducing here would let `adapt` accept
-  // a witness the same library — and the chain — call invalid.
-  const v = BigInt(u8aToHex(hexToU8a(hex)));
+  // Reject non-32-byte encodings and out-of-range values rather than padding or reducing:
+  // `points.ts` requires a 32-byte scalar in [1, n) to mirror the on-chain
+  // `Scalar::from_repr`, so accepting short, overlong, or >= n scalars here would let
+  // `adapt` accept a witness the same library — and the chain — call invalid.
+  const bytes = hexToU8a(hex);
+  if (bytes.length !== 32) throw new Error(`scalar must be 32 bytes, got ${bytes.length}`);
+  const v = BigInt(u8aToHex(bytes));
   if (v === 0n || v >= N) throw new Error("scalar is zero / out of range");
   return v;
+}
+
+function parseCompressedPoint(hex: string): Point {
+  // Match `points.ts::isValidPointStatement` and the on-chain `decode_point`: reject
+  // 65-byte uncompressed SEC1 encodings rather than accepting points the chain refuses.
+  const bytes = hexToU8a(hex);
+  if (bytes.length !== 33 || (bytes[0] !== 0x02 && bytes[0] !== 0x03)) {
+    throw new Error(`point must be 33-byte SEC1-compressed, got ${bytes.length} bytes`);
+  }
+  return P256.fromBytes(bytes);
 }
 
 function scalarHex(v: bigint): string {
@@ -100,7 +113,7 @@ export function preSign(
     const P = P256.BASE.multiply(d);
     const r = mod(BigInt(u8aToHex(secp256k1.utils.randomSecretKey())));
     const Rhat = P256.BASE.multiply(r);
-    const T = P256.fromBytes(hexToU8a(statement));
+    const T = parseCompressedPoint(statement);
     const e = challenge(Rhat.add(T), P, asBytes(msg));
     return { nonce: pointHex(Rhat), s: scalarHex(r + e * d) };
   } catch {
@@ -113,7 +126,7 @@ export function preSign(
 export function adapt(pre: PreSignature, witness: string): Signature | null {
   try {
     const t = toScalar(witness);
-    const Rhat = P256.fromBytes(hexToU8a(pre.nonce));
+    const Rhat = parseCompressedPoint(pre.nonce);
     const R = Rhat.add(P256.BASE.multiply(t));
     return { nonce: pointHex(R), s: scalarHex(toScalar(pre.s) + t) };
   } catch {
@@ -144,9 +157,9 @@ export function verifyPreSignature(
   pre: PreSignature,
 ): boolean {
   try {
-    const P = P256.fromBytes(hexToU8a(publicKey));
-    const Rhat = P256.fromBytes(hexToU8a(pre.nonce));
-    const T = P256.fromBytes(hexToU8a(statement));
+    const P = parseCompressedPoint(publicKey);
+    const Rhat = parseCompressedPoint(pre.nonce);
+    const T = parseCompressedPoint(statement);
     const e = challenge(Rhat.add(T), P, asBytes(msg));
     return P256.BASE.multiply(toScalar(pre.s)).equals(Rhat.add(P.multiply(e)));
   } catch {
@@ -161,8 +174,8 @@ export function verifySignature(
   sig: Signature,
 ): boolean {
   try {
-    const P = P256.fromBytes(hexToU8a(publicKey));
-    const R = P256.fromBytes(hexToU8a(sig.nonce));
+    const P = parseCompressedPoint(publicKey);
+    const R = parseCompressedPoint(sig.nonce);
     const e = challenge(R, P, asBytes(msg));
     return P256.BASE.multiply(toScalar(sig.s)).equals(R.add(P.multiply(e)));
   } catch {

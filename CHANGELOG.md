@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 
+- `schnorrAdaptor` now requires 32-byte scalars and 33-byte SEC1-compressed secp256k1
+  points (`0x02`/`0x03`) across `getPublicKey`, `preSign`, `adapt`, `extractWitness`,
+  `verifyPreSignature`, and `verifySignature`, matching `points.ts` and the on-chain
+  `Scalar::from_repr` / `decode_point` checks instead of accepting short/overlong scalars
+  or 65-byte uncompressed points.
 - Transcript JSON readers on runtimes without reviver source context now preserve
   escaped nonce keys and complete numeric tokens without accepting invalid JSON or
   changing signed text. Noncanonical nonce tokens remain rejected by verification.
