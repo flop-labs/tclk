@@ -84,9 +84,12 @@ From the repo root:
 ```bash
 pnpm install
 pnpm -r --include-workspace-root build            # the library, then the mcp package
-pnpm --filter @flop-labs/tclk-mcp run build:worker  # typecheck + a real bundle in worker/dist
+pnpm --filter @flop-labs/tclk-mcp run build:worker  # bundle in mcp/worker/worker/dist
 cd mcp && pnpm exec wrangler dev --config worker/wrangler.jsonc
 ```
+
+`build:worker` is a dry run. Wrangler resolves `--outdir worker/dist` relative to the
+config directory (`mcp/worker`), so the repeated `worker` in the output path is expected.
 
 `wrangler dev` serves `http://localhost:8787/mcp` on workerd, the same runtime the
 deployment uses. It needs the `workerd` binary's install script to have run; pnpm skips
