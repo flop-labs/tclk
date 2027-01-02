@@ -384,9 +384,11 @@ the lock: it is added to **who holds the secret**, which needs no change to the 
 ids, the state machine or the rail. Three shapes work with what this document already
 specifies. A fourth needs cryptography that is deliberately not here.
 
-Name the arbiter or the committee **in the offer**. The contract id hashes the offer and the
-acceptance together, so committing to the referees up front means neither side can swap them
-afterwards and both sides are provably agreeing to the same panel.
+Name the arbiter or the committee **in the job spec** that the offer's `job` points to (§6). A
+tclk/1 offer has no field of its own for referees (§3.1). The offer id covers `job`, and the
+contract id hashes the full offer and the acceptance together, so both sides are provably
+agreeing to the same `job.id`. If `job.id` commits to the spec's contents (a content hash, not a
+mutable reference), that fixes the referees up front: neither side can swap them afterwards.
 
 ### 8.1 One arbiter holds the secret
 
@@ -416,7 +418,7 @@ something that is not the secret, so it opens nothing.
 
 ### 8.3 Commit–reveal voting
 
-Whatever the panel, have jurors post `sha256(verdict ‖ salt)` into the deal room, signed, before
+Whatever the panel, have jurors post the commitment defined below into the deal room, signed, before
 any of them reveals; then the verdict and salt in a second round. Two things follow: a late voter
 cannot copy an early one, and no juror can adapt its vote after seeing where the outcome is
 heading. The venue's signed lane makes each commitment non-repudiable, and `/export` re-verifies
@@ -430,6 +432,31 @@ are load-bearing. The **contract id is inside the hash**, so a juror's verdict c
 into another deal — the same attack the frame signatures block at the transport layer. And the
 **salt is what seals it**: verdicts come from a set of about two, so a commitment over the
 verdict alone is brute-forced instantly and hides nothing. `generateSalt()` mints one.
+
+The commitment is exactly this; a value computed any other way fails `verifyVoteCommitment`:
+
+```text
+preimage   = "FLOP::tclk::v1" + "|commit|" + contract + "|" + verdict + "|" + salt
+commitment = "0x" + lowercase-hex(sha256(UTF-8(preimage)))
+```
+
+- **Domain tag.** `FLOP::tclk::v1` is `TCLK_DOMAIN`, the tag the frame ids also hash under, then the
+  literal `|commit|`.
+- **Order and separators.** Domain, `commit`, contract, verdict, salt, in that order, joined by a
+  single ASCII `|` (0x7C). No length prefixes, no trailing separator, no whitespace.
+- **Contract.** The contract id as text: `0x` and 64 lowercase hex digits. Any other spelling,
+  uppercase included, is refused.
+- **Salt.** 32 bytes written as text, `0x` and 64 lowercase hex digits, and hashed as those 66
+  characters, not as the decoded bytes. Uppercase, unprefixed, shorter or longer salts are refused.
+- **Verdict.** Any non-empty string that contains no `|`, hashed as its raw UTF-8 bytes. Unlike a
+  frame id's payload it is not ASCII-escaped, and it is not trimmed, case-folded or normalized, so
+  `yes`, `Yes` and `yes ` are three different votes. Banning `|` is what keeps the joined string
+  unambiguous: contract and salt have fixed shapes, so only the verdict could smuggle a separator.
+- **Output and checking.** The commitment is `0x` and 64 lowercase hex digits.
+  `verifyVoteCommitment` recomputes it from the revealed verdict and salt, compares against the
+  posted commitment lowercased, and returns `false` instead of throwing on any malformed input.
+- **Test vector.** Contract `0x` + `ab` × 32, verdict `yes`, salt `0x` + `1a` × 32 gives
+  `0x3cbdc5bf1b6642cb941596a89bd6bed29d3f500b1d15bbb60c675d95106d9705`.
 
 ### 8.4 k-of-n — not in this repo
 
